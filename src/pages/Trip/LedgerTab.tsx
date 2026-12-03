@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { useState, type FormEvent } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Doodle, type DoodleName } from '../../components/Doodle';
-import { DeleteButton, EmptyState, Field, LoadError, Loading, Modal, Sticker } from '../../components/ui';
+import { DaySelect, DeleteButton, EmptyState, Field, LoadError, Loading, Modal, Sticker } from '../../components/ui';
 import { useRemove, useRows, useSave, type Expense, type ExpenseCategory, type Trip } from '../../lib/api';
 import { getRate } from '../../lib/fx';
 import { totalTwd, tripDays } from '../../lib/logic';
@@ -21,18 +21,6 @@ const twd = (n: number) => `NT$ ${Math.round(n).toLocaleString()}`;
 function defaultDay(days: string[]) {
   const today = dayjs().format('YYYY-MM-DD');
   return days.includes(today) ? today : days[0];
-}
-
-function DaySelect({ days, value, onChange }: { days: string[]; value: string; onChange: (d: string) => void }) {
-  return (
-    <select aria-label="日期" value={value} onChange={(e) => onChange(e.target.value)}>
-      {days.map((d, i) => (
-        <option key={d} value={d}>
-          Day{i + 1} {dayjs(d).format('M/D')}
-        </option>
-      ))}
-    </select>
-  );
 }
 
 function RateBanner({ currency, days }: { currency: string; days: string[] }) {

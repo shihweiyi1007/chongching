@@ -92,14 +92,13 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
   const [locating, setLocating] = useState(false);
 
   // 頭尾的地點跟著旅行日期一起改
-  const changeStart = (value: string) => {
-    setPlaces(places.map((p) => (p.from === start ? { ...p, from: value } : p)));
-    setStart(value);
+  const changeDates = (newStart: string, newEnd: string) => {
+    const last = newEnd && newEnd >= newStart ? newEnd : newStart;
+    setPlaces(places.map((p) => ({ ...p, from: p.from === start ? newStart : p.from, to: p.to === end ? last : p.to })));
+    setStart(newStart);
+    setEnd(last);
   };
-  const changeEnd = (value: string) => {
-    setPlaces(places.map((p) => (p.to === end ? { ...p, to: value } : p)));
-    setEnd(value);
-  };
+
   /** 把輸入框裡的地名變成地點，位置用名稱自動找。 */
   const locateTyped = async () => {
     const added: PlaceDraft[] = [];
@@ -159,10 +158,10 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
         </Field>
         <div className="row">
           <Field label="出發">
-            <input required type="date" value={start} onChange={(e) => changeStart(e.target.value)} />
+            <input required type="date" value={start} onChange={(e) => changeDates(e.target.value, end)} />
           </Field>
           <Field label="回來">
-            <input required type="date" min={start} value={end} onChange={(e) => changeEnd(e.target.value)} />
+            <input required type="date" min={start} value={end} onChange={(e) => changeDates(start, e.target.value)} />
           </Field>
         </div>
         {trip && <p className="hint">縮短日期後，區間外的行程會隱藏，但不會刪除。</p>}

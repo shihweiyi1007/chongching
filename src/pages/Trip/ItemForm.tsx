@@ -1,21 +1,24 @@
 import { useState, type FormEvent } from 'react';
 import { PlacePicker } from '../../components/PlacePicker';
-import { Field, Modal, ProviderSelect, StarRating } from '../../components/ui';
+import { DaySelect, Field, Modal, ProviderSelect, StarRating } from '../../components/ui';
 import { useSave, type Item } from '../../lib/api';
 import { searchPlace, type LatLng, type Provider } from '../../lib/maps';
 
 interface Props {
   item?: Item;
   tripId: string;
+  days: string[];
   day: string;
+  time: string; // 新增時的預設時間
   center: LatLng | null;
   onClose: () => void;
-  onSaved: (id: string) => void;
+  onSaved: (item: Item) => void;
 }
 
-export default function ItemForm({ item, tripId, day, center, onClose, onSaved }: Props) {
+export default function ItemForm({ item, tripId, days, day: initialDay, time: initialTime, center, onClose, onSaved }: Props) {
   const save = useSave('itinerary_items');
-  const [time, setTime] = useState(item?.start_time.slice(0, 5) ?? '09:00');
+  const [day, setDay] = useState(initialDay);
+  const [time, setTime] = useState(item?.start_time.slice(0, 5) ?? initialTime);
   const [name, setName] = useState(item?.place_name ?? '');
   const [provider, setProvider] = useState<Provider>(item?.map_provider ?? 'google');
   const [pos, setPos] = useState<LatLng | null>(item?.lat != null && item.lng != null ? [item.lat, item.lng] : null);
@@ -50,7 +53,7 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
       {
         onSuccess: (saved) => {
           onClose();
-          onSaved(saved.id);
+          onSaved(saved);
         },
         onError: () => setBusy(false),
       },
@@ -61,6 +64,9 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
     <Modal title={item ? '編輯行程' : '新增行程'} onClose={onClose}>
       <form onSubmit={submit}>
         <PlacePicker name={name} value={pos} center={center} onName={rename} onProvider={setProvider} onChange={pick} />
+        <Field label="日期">
+          <DaySelect days={days} value={day} onChange={setDay} />
+        </Field>
         <div className="row">
           <Field label="時間">
             <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />

@@ -1,21 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import { Doodle, type DoodleName } from '../../components/Doodle';
 import { DeleteButton, EmptyState, Field, LoadError, Loading, Modal, Sticker } from '../../components/ui';
-import { imageUrl, uploadImage, useRemove, useRows, useSave, type ShoppingCategory, type ShoppingItem, type Trip } from '../../lib/api';
+import { imageUrl, removeImage, uploadImage, useRemove, useRows, useSave, type ShoppingCategory, type ShoppingItem, type Trip } from '../../lib/api';
 
 const KINDS: Record<string, DoodleName> = {
   美妝: 'lipstick', 衣服: 'shirt', 零食: 'candy', 鞋子: 'shoe', 藥: 'pill', 玩具: 'toy', 其他: 'paw',
 };
 
-function ItemRow({ item }: { item: ShoppingItem }) {
+function ItemRow({ item, onEdit }: { item: ShoppingItem; onEdit: () => void }) {
   const save = useSave('shopping_items');
   const remove = useRemove('shopping_items');
   const [showImage, setShowImage] = useState(false);
+  const done = save.isPending ? Boolean(save.variables.done) : item.done; // 不等存檔完成就先打勾
   return (
-    <li className={item.done ? 'done' : ''}>
+    <li className={done ? 'done' : ''}>
       <div className="row between">
         <label className="check">
-          <input type="checkbox" checked={item.done} onChange={(e) => save.mutate({ id: item.id, done: e.target.checked })} />
+          <input type="checkbox" checked={done} onChange={(e) => save.mutate({ id: item.id, done: e.target.checked })} />
           <span>{item.name}</span>
         </label>
         <div className="row">
@@ -24,6 +25,9 @@ function ItemRow({ item }: { item: ShoppingItem }) {
               {showImage ? '收起圖片' : '顯示圖片'}
             </button>
           )}
+          <button type="button" className="btn-text" onClick={onEdit}>
+            編輯
+          </button>
           <DeleteButton what={item.name} onConfirm={() => remove.mutateAsync(item.id)} />
         </div>
       </div>
@@ -33,10 +37,10 @@ function ItemRow({ item }: { item: ShoppingItem }) {
   );
 }
 
-function ItemForm({ category, onClose }: { category: ShoppingCategory; onClose: () => void }) {
+function ItemForm({ category, item, onClose }: { category: ShoppingCategory; item?: ShoppingItem; onClose: () => void }) {
   const save = useSave('shopping_items');
-  const [name, setName] = useState('');
-  const [where, setWhere] = useState('');
+  const [name, setName] = useState(item?.name ?? '');
+  const [where, setWhere] = useState(item?.where_to_buy ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -47,8 +51,10 @@ function ItemForm({ category, onClose }: { category: ShoppingCategory; onClose: 
     setBusy(true);
     setMessage('');
     try {
-      const image_path = file ? await uploadImage(category.trip_id, file) : null;
-      await save.mutateAsync({ trip_id: category.trip_id, category_id: category.id, name, where_to_buy: where, image_path });
+      const old = item?.image_path ?? null;
+      const image_path = file ? await uploadImage(category.trip_id, file) : old;
+      await save.mutateAsync({ id: item?.id, trip_id: category.trip_id, category_id: category.id, name, where_to_buy: where, image_path });
+      if (file && old) await removeImage(old);
       onClose();
     } catch (err) {
       setMessage((err as Error).message);
@@ -58,7 +64,7 @@ function ItemForm({ category, onClose }: { category: ShoppingCategory; onClose: 
   };
 
   return (
-    <Modal title={`新增${category.kind}`} onClose={onClose}>
+    <Modal title={`${item ? '編輯' : '新增'}${category.kind}`} onClose={onClose}>
       <form onSubmit={submit}>
         <Field label="名稱">
           <input required value={name} onChange={(e) => setName(e.target.value)} />
@@ -66,7 +72,7 @@ function ItemForm({ category, onClose }: { category: ShoppingCategory; onClose: 
         <Field label="預計在哪裡買（選填）">
           <input value={where} onChange={(e) => setWhere(e.target.value)} />
         </Field>
-        <Field label="圖片（選填）">
+        <Field label={item?.image_path ? '換一張圖片（選填）' : '圖片（選填）'}>
           <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </Field>
         {message && <p className="hint">{message}</p>}
@@ -83,7 +89,7 @@ export default function ShoppingTab({ trip }: { trip: Trip }) {
   const items = useRows('shopping_items', trip.id);
   const save = useSave('shopping_categories');
   const remove = useRemove('shopping_categories');
-  const [addingTo, setAddingTo] = useState<ShoppingCategory | null>(null);
+  const [editing, setEditing] = useState<{ category: ShoppingCategory; item?: ShoppingItem } | null>(null);
 
   const error = categories.error ?? items.error;
   if (error) return <LoadError error={error} />;
@@ -119,16 +125,16 @@ export default function ShoppingTab({ trip }: { trip: Trip }) {
             </header>
             <ul>
               {own.map((i) => (
-                <ItemRow key={i.id} item={i} />
+                <ItemRow key={i.id} item={i} onEdit={() => setEditing({ category: c, item: i })} />
               ))}
             </ul>
-            <button className="btn small" onClick={() => setAddingTo(c)}>
+            <button className="btn small" onClick={() => setEditing({ category: c })}>
               ＋ 新增項目
             </button>
           </section>
         );
       })}
-      {addingTo && <ItemForm category={addingTo} onClose={() => setAddingTo(null)} />}
+      {editing && <ItemForm {...editing} onClose={() => setEditing(null)} />}
     </>
   );
 }

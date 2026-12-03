@@ -86,6 +86,14 @@ export function toMinutes(time: string): number {
   return h * 60 + m;
 }
 
+/** 新行程預設接在當天最後一個行程結束之後。 */
+export function nextStart(items: Timed[]): string {
+  if (!items.length) return '09:00';
+  const end = Math.max(...items.map((i) => toMinutes(i.start_time) + i.stay_minutes));
+  const at = Math.min(end, 23 * 60 + 30);
+  return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+}
+
 interface Timed {
   start_time: string;
   stay_minutes: number;

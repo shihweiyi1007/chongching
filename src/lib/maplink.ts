@@ -4,7 +4,7 @@ export interface MapLink {
   provider: Provider;
   name: string;
   pos: LatLng | null; // WGS-84
-  address?: string; // 連結沒有座標時，用來查位置的完整文字
+  address?: string; // 連結裡的地址文字，沒有座標時用來查位置
   near?: LatLng; // 從 Google 地點代碼推得的大概位置，通常差幾百公尺，偶爾差幾公里
   rough?: boolean; // pos 只是大概位置
 }
@@ -77,9 +77,9 @@ export function parseMapUrl(raw: string): MapLink | null {
   if (/(^|\.)amap\.com$/.test(url.hostname)) {
     const [lng, lat] = (q.get('position') ?? '').split(',').map(Number); // 經度在前
     // App 分享店家是 p=編號,緯度,經度,名稱,地址；分享地圖上的一點是 q=緯度,經度,地址
-    const [pLat, pLng, pName] = q.get('p')?.split(',').slice(1) ?? q.get('q')?.split(',') ?? [];
+    const [pLat, pLng, pName, pAddress] = q.get('p')?.split(',').slice(1) ?? q.get('q')?.split(',') ?? [];
     const pos: LatLng | null = lat ? [lat, lng] : Number(pLat) ? [Number(pLat), Number(pLng)] : null;
-    return { provider: 'amap', name: q.get('name') ?? pName ?? q.get('keyword') ?? '', pos: pos && gcjToWgs(...pos) };
+    return { provider: 'amap', name: q.get('name') ?? pName ?? q.get('keyword') ?? '', address: pAddress, pos: pos && gcjToWgs(...pos) };
   }
 
   if (/(^|\.)naver\.com$/.test(url.hostname)) {

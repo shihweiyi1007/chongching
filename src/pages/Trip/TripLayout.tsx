@@ -21,6 +21,7 @@ export default function TripLayout() {
   const { id, tab } = useParams();
   const { data: trips, error } = useTrips();
   const [editing, setEditing] = useState(false);
+  const [day, setDay] = useState<string | null>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
@@ -47,14 +48,14 @@ export default function TripLayout() {
           <div>
             <h1>{trip.name}</h1>
             <p>
-              {trip.location}・{dayjs(trip.start_date).format('YYYY/M/D')} – {dayjs(trip.end_date).format('M/D')}
+              {dayjs(trip.start_date).format('YYYY/M/D')} – {dayjs(trip.end_date).format('M/D')}・{trip.location}
             </p>
           </div>
           <button className="btn small" onClick={() => setEditing(true)}>
             編輯
           </button>
         </header>
-        <Page key={trip.id} trip={trip} />
+        <Page key={trip.id} trip={trip} day={day} onDay={setDay} />
       </main>
       <nav className="tabbar" aria-label="旅行選單">
         {TABS.map((t) => (

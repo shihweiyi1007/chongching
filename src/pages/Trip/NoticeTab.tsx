@@ -1,8 +1,9 @@
 import dayjs from 'dayjs';
 import { useState, type FormEvent } from 'react';
 import { Doodle } from '../../components/Doodle';
+import { LinkInput } from '../../components/LinkInput';
 import { DeleteButton, Field, LoadError, Loading, MapLink, Modal, ProviderSelect, Sticker } from '../../components/ui';
-import { useRemove, useRows, useSave, type Flight, type Lodging, type Trip } from '../../lib/api';
+import { useRemove, useRows, useSave, type Flight, type Lodging, type Note, type Trip } from '../../lib/api';
 import type { Provider } from '../../lib/maps';
 
 function LodgingForm({ lodging, tripId, onClose }: { lodging?: Lodging; tripId: string; onClose: () => void }) {
@@ -18,9 +19,17 @@ function LodgingForm({ lodging, tripId, onClose }: { lodging?: Lodging; tripId: 
   return (
     <Modal title="住宿" onClose={onClose}>
       <form onSubmit={submit}>
-        <Field label="名稱">
-          <input required value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
+        <LinkInput
+          label="名稱"
+          required
+          value={name}
+          onChange={setName}
+          onLink={(link) => {
+            setName(link.name);
+            setProvider(link.provider);
+            if (link.address && link.address !== link.name) setAddress(link.address);
+          }}
+        />
         <Field label="地址">
           <input value={address} onChange={(e) => setAddress(e.target.value)} />
         </Field>
@@ -70,9 +79,15 @@ function FlightForm({ flight, direction, trip, onClose }: { flight?: Flight; dir
             <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </Field>
         </div>
-        <Field label="機場">
-          <input value={airport} onChange={(e) => setAirport(e.target.value)} />
-        </Field>
+        <LinkInput
+          label="機場"
+          value={airport}
+          onChange={setAirport}
+          onLink={(link) => {
+            setAirport(link.name);
+            setProvider(link.provider);
+          }}
+        />
         <ProviderSelect value={provider} onChange={setProvider} />
         <button className="btn primary" disabled={save.isPending}>
           儲存
@@ -99,6 +114,27 @@ function NoteForm({ tripId }: { tripId: string }) {
   );
 }
 
+function NoteEditor({ note, onClose }: { note: Note; onClose: () => void }) {
+  const save = useSave('notes');
+  const [content, setContent] = useState(note.content);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate({ id: note.id, content }, { onSuccess: onClose });
+  };
+  return (
+    <Modal title="編輯注意事項" onClose={onClose}>
+      <form onSubmit={submit}>
+        <Field label="內容">
+          <textarea required rows={4} value={content} onChange={(e) => setContent(e.target.value)} />
+        </Field>
+        <button className="btn primary" disabled={save.isPending}>
+          儲存
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
 export default function NoticeTab({ trip }: { trip: Trip }) {
   const lodgings = useRows('lodgings', trip.id);
   const flights = useRows('flights', trip.id);
@@ -106,6 +142,7 @@ export default function NoticeTab({ trip }: { trip: Trip }) {
   const removeLodging = useRemove('lodgings');
   const removeNote = useRemove('notes');
   const [lodging, setLodging] = useState<Lodging | 'new' | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const [direction, setDirection] = useState<Direction | null>(null);
 
   const error = lodgings.error ?? flights.error ?? notes.error;
@@ -191,6 +228,9 @@ export default function NoticeTab({ trip }: { trip: Trip }) {
           {notes.data.map((n) => (
             <li key={n.id}>
               <p>{n.content}</p>
+              <button type="button" className="btn-text" onClick={() => setNote(n)}>
+                編輯
+              </button>
               <DeleteButton what={n.content} onConfirm={() => removeNote.mutateAsync(n.id)} />
             </li>
           ))}
@@ -198,6 +238,7 @@ export default function NoticeTab({ trip }: { trip: Trip }) {
       </section>
 
       {lodging && <LodgingForm lodging={lodging === 'new' ? undefined : lodging} tripId={trip.id} onClose={() => setLodging(null)} />}
+      {note && <NoteEditor note={note} onClose={() => setNote(null)} />}
       {direction && <FlightForm flight={flightOf(direction)} direction={direction} trip={trip} onClose={() => setDirection(null)} />}
     </>
   );

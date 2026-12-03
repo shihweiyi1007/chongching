@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PROVIDER_LABEL, mapUrl, type LatLng, type Provider } from '../lib/maps';
 
@@ -100,6 +101,18 @@ export function Field({ label, children }: { label: string; children: ReactNode 
       <span>{label}</span>
       {children}
     </label>
+  );
+}
+
+export function DaySelect({ days, value, onChange }: { days: string[]; value: string; onChange: (d: string) => void }) {
+  return (
+    <select aria-label="日期" value={value} onChange={(e) => onChange(e.target.value)}>
+      {days.map((d, i) => (
+        <option key={d} value={d}>
+          Day{i + 1} {dayjs(d).format('M/D')}
+        </option>
+      ))}
+    </select>
   );
 }
 

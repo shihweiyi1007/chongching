@@ -189,6 +189,8 @@ export async function uploadImage(tripId: string, file: File): Promise<string> {
   return path;
 }
 
+export const removeImage = (path: string) => supabase.storage.from(BUCKET).remove([path]);
+
 export const imageUrl = (path: string) => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
 /** 展開地圖短網址（瀏覽器不能自己追轉址，由資料庫函式代勞，見 supabase/map-links.sql）。 */

@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating } from '../../components/ui';
 import { useRemove, useRows, useSave, type Item, type Trip } from '../../lib/api';
-import { areaName, groupOverlaps, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
+import { areaName, groupOverlaps, nextStart, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
 import { DayMap, WeatherStrip, type Stop } from './DayOverview';
 import ItemForm from './ItemForm';
@@ -42,7 +42,7 @@ function ItemCard({ item, places, focused, onEdit }: CardProps) {
         {item.description && <p>{item.description}</p>}
         {item.tip && <p className="tip">Tip：{item.tip}</p>}
       </button>
-      <StarRating value={item.rating} onChange={(rating) => save.mutate({ id: item.id, rating })} />
+      <StarRating value={save.isPending ? (save.variables.rating ?? null) : item.rating} onChange={(rating) => save.mutate({ id: item.id, rating })} />
       <div className="row between">
         <MapLink provider={item.map_provider} name={mapName} pos={posOf(item)} />
         <DeleteButton what={item.place_name} onConfirm={() => remove.mutateAsync(item.id)} />
@@ -76,17 +76,22 @@ function OverlapFolder({ items, places, focusId, onEdit }: FolderProps) {
   );
 }
 
-export default function ItineraryTab({ trip }: { trip: Trip }) {
+interface Props {
+  trip: Trip;
+  day: string | null; // 記在上一層，切換分頁再回來才不會跳回 Day1
+  onDay: (day: string) => void;
+}
+
+export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
   const { data, error } = useRows('itinerary_items', trip.id);
   const days = tripDays(trip.start_date, trip.end_date);
-  const [picked, setPicked] = useState(days[0]);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
 
   if (error) return <LoadError error={error} />;
   if (!data) return <Loading />;
 
-  const day = days.includes(picked) ? picked : days[0]; // 改過旅行日期後，原本選的日子可能已不存在
+  const day = picked && days.includes(picked) ? picked : days[0]; // 改過旅行日期後，原本選的日子可能已不存在
   const items = data
     .filter((i) => i.day_date === day)
     .sort((a, b) => toMinutes(a.start_time) - toMinutes(b.start_time));
@@ -110,7 +115,7 @@ export default function ItineraryTab({ trip }: { trip: Trip }) {
 
       <div className="day-tabs" role="group" aria-label="選擇日期">
         {days.map((d, i) => (
-          <button key={d} aria-pressed={d === day} onClick={() => setPicked(d)}>
+          <button key={d} aria-pressed={d === day} onClick={() => onDay(d)}>
             Day{i + 1}
             <small>{dayjs(d).format('M/D')}</small>
           </button>
@@ -141,10 +146,15 @@ export default function ItineraryTab({ trip }: { trip: Trip }) {
         <ItemForm
           item={editing === 'new' ? undefined : editing}
           tripId={trip.id}
+          days={days}
           day={day}
+          time={nextStart(items)}
           center={stops[0]?.pos ?? home}
           onClose={() => setEditing(null)}
-          onSaved={setFocusId}
+          onSaved={(saved) => {
+            onDay(saved.day_date);
+            setFocusId(saved.id);
+          }}
         />
       )}
     </>

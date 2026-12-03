@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAINBOW, areaName, averageRate, averageRating, groupOverlaps, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
+import { RAINBOW, areaName, averageRate, averageRating, groupOverlaps, nextStart, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
 import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
 
 const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
@@ -50,6 +50,12 @@ it('高德座標偏移只用在中國', () => {
   expect(wgsToGcj(35.71, 139.79)).toEqual([35.71, 139.79]);
   expect(wgsToGcj(37.56, 126.98)).toEqual([37.56, 126.98]);
   expect(wgsToGcj(29.557, 106.577)).not.toEqual([29.557, 106.577]);
+});
+
+it('新行程接在最後一個行程之後', () => {
+  expect(nextStart([])).toBe('09:00');
+  expect(nextStart([{ start_time: '11:00:00', stay_minutes: 90 }, { start_time: '09:00:00', stay_minutes: 30 }])).toBe('12:30');
+  expect(nextStart([{ start_time: '23:00:00', stay_minutes: 120 }])).toBe('23:30');
 });
 
 it('旅行天數跨月', () => {
