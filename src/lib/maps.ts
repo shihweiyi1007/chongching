@@ -21,7 +21,16 @@ function tLng(x: number, y: number) {
   return r;
 }
 
+/** 粗略判斷是否在使用 GCJ-02 的範圍，排除日韓、東南亞與南亞。 */
+function usesGcj(lat: number, lng: number) {
+  if (lat < 18 || lat > 54 || lng < 73 || lng > 135.1) return false;
+  if (lng > 124.5 && lat < 41) return false; // 韓國、日本
+  if (lat < 21.5 && lng < 108) return false; // 越南、寮國、泰國
+  return !(lat < 27.5 && lng < 97.5); // 印度、緬甸
+}
+
 export function wgsToGcj(lat: number, lng: number): LatLng {
+  if (!usesGcj(lat, lng)) return [lat, lng];
   const a = 6378245;
   const ee = 0.00669342162296594323;
   const dLat = tLat(lng - 105, lat - 35);
@@ -74,9 +83,9 @@ export interface Candidate {
   pos: LatLng;
 }
 
-/** OpenStreetMap 地名搜尋，有給 near 時優先找那附近的。公用服務，只在使用者操作時呼叫。 */
-export async function searchPlace(query: string, near?: LatLng | null): Promise<Candidate[]> {
-  const box = near ? `&viewbox=${near[1] - 1},${near[0] + 1},${near[1] + 1},${near[0] - 1}` : '';
+/** OpenStreetMap 地名搜尋，有給 near 時優先找那附近的，nearOnly 則只找附近。公用服務，只在使用者操作時呼叫。 */
+export async function searchPlace(query: string, near?: LatLng | null, nearOnly = false): Promise<Candidate[]> {
+  const box = near ? `&viewbox=${near[1] - 1},${near[0] + 1},${near[1] + 1},${near[0] - 1}${nearOnly ? '&bounded=1' : ''}` : '';
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW${box}&q=${encodeURIComponent(query)}`,
   );

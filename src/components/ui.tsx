@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PROVIDER_LABEL, mapUrl, type LatLng, type Provider } from '../lib/maps';
 
 // 貼圖檔放在 public/stickers/<名稱>.png，要換圖直接換檔案
@@ -35,7 +35,8 @@ interface ModalProps {
 
 export function Modal({ title, className = '', onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // 要比裡面的地圖先執行，地圖才量得到尺寸
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
   }, []);

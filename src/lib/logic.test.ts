@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAINBOW, averageRate, averageRating, groupOverlaps, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
+import { RAINBOW, areaName, averageRate, averageRating, groupOverlaps, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
 import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
 
 const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
@@ -36,6 +36,20 @@ it('一次輸入多個地點會拆開，並補上國家', () => {
   expect(splitPlaces('韓國首爾、釜山、日本 福岡')).toEqual(['韓國 首爾', '韓國 釜山', '日本 福岡']);
   expect(splitPlaces('台北 / 台中')).toEqual(['台北', '台中']);
   expect(splitPlaces('和歌山')).toEqual(['和歌山']);
+});
+
+it('多個地點時，行程歸到最近的城市', () => {
+  const place = (name: string, lat: number, lng: number) => ({ name, lat, lng, from: '', to: '' });
+  const places = [place('大阪', 34.69, 135.5), place('京都', 34.99, 135.76)];
+  expect(areaName(places, [34.967, 135.773])).toBe('京都');
+  expect(areaName(places, null)).toBe('');
+  expect(areaName([places[0]], null)).toBe('大阪');
+});
+
+it('高德座標偏移只用在中國', () => {
+  expect(wgsToGcj(35.71, 139.79)).toEqual([35.71, 139.79]);
+  expect(wgsToGcj(37.56, 126.98)).toEqual([37.56, 126.98]);
+  expect(wgsToGcj(29.557, 106.577)).not.toEqual([29.557, 106.577]);
 });
 
 it('旅行天數跨月', () => {

@@ -4,6 +4,7 @@ import { Field, Modal } from '../../components/ui';
 import { useSave, type Trip } from '../../lib/api';
 import { splitPlaces, tripPlaces, type TripPlace } from '../../lib/logic';
 import { searchPlace, type LatLng } from '../../lib/maps';
+import { DayMap } from '../Trip/DayOverview';
 
 export const CURRENCIES: Record<string, string> = {
   TWD: '台幣', JPY: '日圓', KRW: '韓元', CNY: '人民幣', HKD: '港幣', THB: '泰銖', VND: '越南盾',
@@ -24,38 +25,31 @@ export function CurrencySelect({ value, onChange }: { value: string; onChange: (
 
 type PlaceDraft = TripPlace & { key: string };
 
-/** 一格裡寫了多個地名時拆成多個地點，日期沿用原本那格。 */
-function expand(place: PlaceDraft): PlaceDraft[] {
-  const names = splitPlaces(place.name);
-  if (names.length < 2) return [place];
-  return names.map((name) => ({ ...place, name, lat: null, lng: null, key: crypto.randomUUID() }));
-}
+const posOf = (p: TripPlace): LatLng | null => (p.lat != null && p.lng != null ? [p.lat, p.lng] : null);
+const firstMatch = async (name: string) => (await searchPlace(name).catch(() => []))[0]?.pos ?? null;
 
-interface PlaceFieldsProps {
-  place: TripPlace;
+interface PlaceRowProps {
+  place: PlaceDraft;
+  number: number;
   many: boolean; // 只有一個地點時，日期就是整趟旅行，不用另外填
   start: string;
   end: string;
   onChange: (patch: Partial<TripPlace>) => void;
-  onSplit: () => void;
   onRemove: () => void;
 }
 
-function PlaceFields({ place, many, start, end, onChange, onSplit, onRemove }: PlaceFieldsProps) {
-  const [showMap, setShowMap] = useState(false);
-  const names = splitPlaces(place.name);
-  const combined = names.length > 1;
-  const pos: LatLng | null = place.lat != null && place.lng != null ? [place.lat, place.lng] : null;
+function PlaceRow({ place, number, many, start, end, onChange, onRemove }: PlaceRowProps) {
+  const [adjusting, setAdjusting] = useState(false);
   return (
-    <div className="place">
-      <Field label="地點">
-        <input
-          required
-          placeholder="例如：日本大阪+京都"
-          value={place.name}
-          onChange={(e) => onChange({ name: e.target.value, lat: null, lng: null })}
-        />
-      </Field>
+    <li className="place">
+      <div className="row between">
+        <strong>
+          {number}. {place.name}
+        </strong>
+        <button type="button" className="btn-text" aria-label={`移除 ${place.name}`} onClick={onRemove}>
+          移除
+        </button>
+      </div>
       {many && (
         <div className="row">
           <Field label="從">
@@ -66,34 +60,20 @@ function PlaceFields({ place, many, start, end, onChange, onSplit, onRemove }: P
           </Field>
         </div>
       )}
-      {combined && <p className="hint">會存成 {names.length} 個地點：{names.join('、')}</p>}
-      <div className="row between">
-        {combined ? (
-          <button type="button" className="btn-text" onClick={onSplit}>
-            分開設定日期和位置
-          </button>
-        ) : (
-          <button type="button" className="btn-text" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
-            {showMap ? '收起地圖' : '用地圖看位置'}
-          </button>
-        )}
-        {many && (
-          <button type="button" className="btn-text" onClick={onRemove}>
-            移除地點
-          </button>
-        )}
-      </div>
-      {showMap && !combined && (
+      {!posOf(place) && <p className="hint">找不到這個地名的位置，按下面的按鈕在地圖上點一下。</p>}
+      <button type="button" className="btn-text" aria-expanded={adjusting} onClick={() => setAdjusting(!adjusting)}>
+        {adjusting ? '完成' : '位置不對？'}
+      </button>
+      {adjusting && (
         <PlacePicker
           query={place.name}
-          value={pos}
+          value={posOf(place)}
           center={null}
           chinaCoords={false}
-          searchOnOpen
           onChange={(p) => onChange({ lat: p?.[0] ?? null, lng: p?.[1] ?? null })}
         />
       )}
-    </div>
+    </li>
   );
 }
 
@@ -105,9 +85,10 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
   const [end, setEnd] = useState(trip?.end_date ?? '');
   const [busy, setBusy] = useState(false);
   const [places, setPlaces] = useState<PlaceDraft[]>(() =>
-    (trip ? tripPlaces(trip) : [{ name: '', lat: null, lng: null, from: '', to: '' }]).map((p) => ({ ...p, key: crypto.randomUUID() })),
+    trip ? tripPlaces(trip).map((p) => ({ ...p, key: crypto.randomUUID() })) : [],
   );
-  const many = places.length > 1;
+  const [typed, setTyped] = useState('');
+  const [locating, setLocating] = useState(false);
 
   // 頭尾的地點跟著旅行日期一起改
   const changeStart = (value: string) => {
@@ -118,30 +99,35 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
     setPlaces(places.map((p) => (p.to === end ? { ...p, to: value } : p)));
     setEnd(value);
   };
-  // 原本待到最後一天的地點，要重新填離開的日期
-  const addPlace = () =>
-    setPlaces([
-      ...places.map((p) => (p.to === end ? { ...p, to: '' } : p)),
-      { name: '', lat: null, lng: null, from: '', to: end, key: crypto.randomUUID() },
-    ]);
+  /** 把輸入框裡的地名變成地點，位置用名稱自動找。 */
+  const locateTyped = async () => {
+    const added: PlaceDraft[] = [];
+    for (const placeName of splitPlaces(typed)) {
+      const pos = await firstMatch(placeName);
+      added.push({ name: placeName, lat: pos?.[0] ?? null, lng: pos?.[1] ?? null, from: start, to: end, key: crypto.randomUUID() });
+    }
+    return added;
+  };
+
+  const addPlace = async () => {
+    if (!typed.trim() || locating) return;
+    setLocating(true);
+    const added = await locateTyped();
+    setPlaces((all) => [...all, ...added]);
+    setTyped('');
+    setLocating(false);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (locating) return;
     setBusy(true);
     try {
-      const saved: TripPlace[] = [];
-      for (const { key, ...p } of places.flatMap(expand)) {
-        // 沒有手動設定位置就用名稱自動找；找不到仍可儲存，只是沒有天氣
-        const found = p.lat == null ? (await searchPlace(p.name).catch(() => []))[0]?.pos : undefined;
-        saved.push({
-          ...p,
-          lat: found?.[0] ?? p.lat,
-          lng: found?.[1] ?? p.lng,
-          from: many ? p.from : start,
-          to: many ? p.to : end,
-        });
-      }
-      saved.sort((a, b) => a.from.localeCompare(b.from));
+      // 打了地名但忘記按 ＋ 也算數
+      const all = [...places, ...(await locateTyped())];
+      const saved = all
+        .map(({ key, ...p }) => (all.length > 1 ? { ...p, from: p.from || start, to: p.to || end } : { ...p, from: start, to: end }))
+        .sort((a, b) => a.from.localeCompare(b.from));
       await save.mutateAsync({
         id: trip?.id, name, currency, start_date: start, end_date: end, places: saved,
         location: saved.map((p) => p.name).join('、'), lat: saved[0].lat, lng: saved[0].lng,
@@ -153,6 +139,11 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
       setBusy(false);
     }
   };
+
+  const stops = places.flatMap((p) => {
+    const pos = posOf(p);
+    return pos ? [{ id: p.key, name: p.name, pos }] : [];
+  });
 
   return (
     <Modal title={trip ? '編輯旅行' : '新增旅行'} onClose={onClose}>
@@ -169,21 +160,43 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
           </Field>
         </div>
         {trip && <p className="hint">縮短日期後，區間外的行程會隱藏，但不會刪除。</p>}
-        {places.map((p) => (
-          <PlaceFields
-            key={p.key}
-            place={p}
-            many={many}
-            start={start}
-            end={end}
-            onChange={(patch) => setPlaces((all) => all.map((x) => (x.key === p.key ? { ...x, ...patch } : x)))}
-            onSplit={() => setPlaces(places.flatMap((x) => (x.key === p.key ? expand(x) : [x])))}
-            onRemove={() => setPlaces(places.filter((x) => x.key !== p.key))}
-          />
-        ))}
-        <button type="button" className="btn small add-place" disabled={!start || !end} onClick={addPlace}>
-          ＋ 再加一個地點
-        </button>
+        <fieldset className="picker">
+          <legend>要去哪些地方</legend>
+          <ol>
+            {places.map((p, i) => (
+              <PlaceRow
+                key={p.key}
+                place={p}
+                number={i + 1}
+                many={places.length > 1}
+                start={start}
+                end={end}
+                onChange={(patch) => setPlaces((all) => all.map((x) => (x.key === p.key ? { ...x, ...patch } : x)))}
+                onRemove={() => setPlaces((all) => all.filter((x) => x.key !== p.key))}
+              />
+            ))}
+          </ol>
+          <div className="row">
+            <input
+              aria-label="地點"
+              required={!places.length}
+              pattern=".*\S.*"
+              placeholder={places.length ? '再加一個地點' : '例如：日本 大阪'}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => {
+                // 中文選字時的 Enter 不算
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                addPlace();
+              }}
+            />
+            <button type="button" className="btn primary plus" aria-label="加入地點" disabled={!typed.trim() || locating} onClick={addPlace}>
+              {locating ? '…' : '＋'}
+            </button>
+          </div>
+          {stops.length > 0 && <DayMap stops={stops} center={null} />}
+        </fieldset>
         <Field label="當地幣別">
           <CurrencySelect value={currency} onChange={setCurrency} />
         </Field>

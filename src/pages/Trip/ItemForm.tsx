@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { PlacePicker } from '../../components/PlacePicker';
 import { Field, Modal, ProviderSelect, StarRating } from '../../components/ui';
 import { useSave, type Item } from '../../lib/api';
-import type { LatLng, Provider } from '../../lib/maps';
+import { searchPlace, type LatLng, type Provider } from '../../lib/maps';
 
 interface Props {
   item?: Item;
@@ -19,23 +19,40 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
   const [name, setName] = useState(item?.place_name ?? '');
   const [provider, setProvider] = useState<Provider>(item?.map_provider ?? 'google');
   const [pos, setPos] = useState<LatLng | null>(item?.lat != null && item.lng != null ? [item.lat, item.lng] : null);
+  const [autoLocate, setAutoLocate] = useState(!item); // 新增或改名後，儲存時用名稱找位置
+  const [busy, setBusy] = useState(false);
   const [stay, setStay] = useState(String(item?.stay_minutes ?? 60));
   const [description, setDescription] = useState(item?.description ?? '');
   const [tip, setTip] = useState(item?.tip ?? '');
   const [rating, setRating] = useState(item?.rating ?? null);
 
-  const submit = (e: FormEvent) => {
+  const rename = (value: string) => {
+    setName(value);
+    setPos(null); // 舊座標屬於舊地名
+    setAutoLocate(true);
+  };
+  const pick = (value: LatLng | null) => {
+    setPos(value);
+    setAutoLocate(false);
+  };
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setBusy(true);
+    // 只找旅行地點附近，免得「午餐」這種名稱配對到世界另一邊
+    const found = autoLocate && center ? (await searchPlace(name, center, true).catch(() => []))[0]?.pos : undefined;
+    const at = found ?? pos;
     save.mutate(
       {
         id: item?.id, trip_id: tripId, day_date: day, start_time: time, place_name: name, map_provider: provider,
-        lat: pos?.[0] ?? null, lng: pos?.[1] ?? null, stay_minutes: Number(stay), description, tip, rating,
+        lat: at?.[0] ?? null, lng: at?.[1] ?? null, stay_minutes: Number(stay), description, tip, rating,
       },
       {
         onSuccess: (saved) => {
           onClose();
           onSaved(saved.id);
         },
+        onError: () => setBusy(false),
       },
     );
   };
@@ -44,7 +61,7 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
     <Modal title={item ? '編輯行程' : '新增行程'} onClose={onClose}>
       <form onSubmit={submit}>
         <Field label="地名">
-          <input required value={name} onChange={(e) => setName(e.target.value)} />
+          <input required value={name} onChange={(e) => rename(e.target.value)} />
         </Field>
         <div className="row">
           <Field label="時間">
@@ -55,7 +72,7 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
           </Field>
         </div>
         <ProviderSelect value={provider} onChange={setProvider} />
-        <PlacePicker query={name} value={pos} center={center} chinaCoords={provider === 'amap'} onChange={setPos} />
+        <PlacePicker query={name} value={pos} center={center} chinaCoords={provider === 'amap'} onChange={pick} />
         <Field label="來這裡做什麼">
           <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
@@ -66,8 +83,8 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
           <span>評分（去過再填）</span>
           <StarRating value={rating} onChange={setRating} />
         </div>
-        <button className="btn primary" disabled={save.isPending}>
-          儲存
+        <button className="btn primary" disabled={busy}>
+          {busy ? '儲存中…' : '儲存'}
         </button>
       </form>
     </Modal>

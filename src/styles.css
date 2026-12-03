@@ -112,7 +112,8 @@ input:not([type='checkbox']), select, textarea {
 
 .place { margin-bottom: 12px; padding: 12px; background: var(--card); border: 2px solid var(--ink); border-radius: 16px; }
 .place input[type='date'] { padding: 8px 4px; font-size: 14px; }
-.add-place { margin-bottom: 14px; }
+.plus { flex: none; width: 52px; padding: 0; font-size: 24px; }
+.modal .day-map { height: 200px; margin-top: 10px; }
 
 /* 旅行頁 */
 .trip-page { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(var(--tabbar) + 24px); }
@@ -148,6 +149,7 @@ input:not([type='checkbox']), select, textarea {
 .day-tabs button { flex: none; min-width: 66px; padding: 6px 12px; background: var(--card); border: var(--line); border-radius: 16px; line-height: 1.25; }
 .day-tabs button[aria-pressed='true'] { background: var(--accent); }
 .day-tabs small { display: block; }
+.add-item { display: flex; width: fit-content; margin-left: auto; position: sticky; bottom: calc(var(--tabbar) + 10px); z-index: 5; }
 .timeline > li { position: relative; padding: 0 0 18px 62px; }
 .timeline > li::before { content: ''; position: absolute; left: 50px; top: 0; bottom: 0; border-left: 3px dashed var(--ink); }
 .timeline > li::after { content: ''; position: absolute; left: 44px; top: 16px; width: 15px; height: 15px; background: var(--accent); border: var(--line); border-radius: 50%; }

@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating } from '../../components/ui';
 import { useRemove, useRows, useSave, type Item, type Trip } from '../../lib/api';
-import { groupOverlaps, placesOn, toMinutes, tripDays, tripPlaces } from '../../lib/logic';
+import { areaName, groupOverlaps, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
 import { DayMap, WeatherStrip, type Stop } from './DayOverview';
 import ItemForm from './ItemForm';
@@ -18,14 +18,17 @@ function stayText(minutes: number) {
 
 interface CardProps {
   item: Item;
+  places: TripPlace[];
   focused: boolean;
   onEdit: (item: Item) => void;
 }
 
-function ItemCard({ item, focused, onEdit }: CardProps) {
+function ItemCard({ item, places, focused, onEdit }: CardProps) {
   const ref = useRef<HTMLElement>(null);
   const save = useSave('itinerary_items');
   const remove = useRemove('itinerary_items');
+  // Google 只靠名稱搜尋，加上城市才不會跳到別處的同名地點
+  const mapName = item.map_provider === 'google' ? `${item.place_name} ${areaName(places, posOf(item))}`.trim() : item.place_name;
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [focused]);
@@ -41,14 +44,21 @@ function ItemCard({ item, focused, onEdit }: CardProps) {
       </button>
       <StarRating value={item.rating} onChange={(rating) => save.mutate({ id: item.id, rating })} />
       <div className="row between">
-        <MapLink provider={item.map_provider} name={item.place_name} pos={posOf(item)} />
+        <MapLink provider={item.map_provider} name={mapName} pos={posOf(item)} />
         <DeleteButton what={item.place_name} onConfirm={() => remove.mutateAsync(item.id)} />
       </div>
     </article>
   );
 }
 
-function OverlapFolder({ items, focusId, onEdit }: { items: Item[]; focusId: string | null; onEdit: (i: Item) => void }) {
+interface FolderProps {
+  items: Item[];
+  places: TripPlace[];
+  focusId: string | null;
+  onEdit: (item: Item) => void;
+}
+
+function OverlapFolder({ items, places, focusId, onEdit }: FolderProps) {
   const [open, setOpen] = useState(false);
   const hasFocus = items.some((i) => i.id === focusId);
   useEffect(() => {
@@ -61,7 +71,7 @@ function OverlapFolder({ items, focusId, onEdit }: { items: Item[]; focusId: str
         <span>{items.map((i) => i.place_name).join('、')}</span>
         <span>{open ? '收起' : '打開'}</span>
       </button>
-      {open && items.map((i) => <ItemCard key={i.id} item={i} focused={i.id === focusId} onEdit={onEdit} />)}
+      {open && items.map((i) => <ItemCard key={i.id} item={i} places={places} focused={i.id === focusId} onEdit={onEdit} />)}
     </div>
   );
 }
@@ -113,9 +123,9 @@ export default function ItineraryTab({ trip }: { trip: Trip }) {
             <li key={group[0].id}>
               <span className="tick">{group[0].start_time.slice(0, 5)}</span>
               {group.length === 1 ? (
-                <ItemCard item={group[0]} focused={group[0].id === focusId} onEdit={open} />
+                <ItemCard item={group[0]} places={here} focused={group[0].id === focusId} onEdit={open} />
               ) : (
-                <OverlapFolder items={group} focusId={focusId} onEdit={open} />
+                <OverlapFolder items={group} places={here} focusId={focusId} onEdit={open} />
               )}
             </li>
           ))}
@@ -123,7 +133,7 @@ export default function ItineraryTab({ trip }: { trip: Trip }) {
       ) : (
         <EmptyState sticker="run">這天還沒有行程。</EmptyState>
       )}
-      <button className="btn primary wide" onClick={() => open('new')}>
+      <button className="btn primary wide add-item" onClick={() => open('new')}>
         ＋ 新增行程
       </button>
 

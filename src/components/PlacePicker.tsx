@@ -36,11 +36,10 @@ interface Props {
   value: LatLng | null;
   center: LatLng | null;
   chinaCoords: boolean; // 貼上的座標預設是否為中國地圖座標（GCJ-02）
-  searchOnOpen?: boolean; // 打開時還沒有位置就直接用名稱找
   onChange: (pos: LatLng | null) => void;
 }
 
-export function PlacePicker({ query, value, center, chinaCoords, searchOnOpen, onChange }: Props) {
+export function PlacePicker({ query, value, center, chinaCoords, onChange }: Props) {
   const [results, setResults] = useState<Candidate[]>([]);
   const [message, setMessage] = useState('');
   const [pasted, setPasted] = useState('');
@@ -59,10 +58,6 @@ export function PlacePicker({ query, value, center, chinaCoords, searchOnOpen, o
       setMessage((e as Error).message);
     }
   };
-
-  useEffect(() => {
-    if (searchOnOpen && !value && query.trim()) search();
-  }, []);
 
   const applyPasted = () => {
     const pos = parseLatLng(pasted);

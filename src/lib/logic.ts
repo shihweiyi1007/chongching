@@ -73,6 +73,14 @@ export function placesOn(places: TripPlace[], day: string): TripPlace[] {
   return here.length ? here : places;
 }
 
+/** 行程所在的地點名稱：當天只有一個地點就是它，多個則取離座標最近的。 */
+export function areaName(places: TripPlace[], pos: [number, number] | null): string {
+  if (places.length === 1) return places[0].name;
+  if (!pos) return '';
+  const distance = (p: TripPlace) => (p.lat == null || p.lng == null ? Infinity : Math.hypot(p.lat - pos[0], p.lng - pos[1]));
+  return [...places].sort((a, b) => distance(a) - distance(b))[0].name;
+}
+
 export function toMinutes(time: string): number {
   const [h, m] = time.split(':').map(Number);
   return h * 60 + m;

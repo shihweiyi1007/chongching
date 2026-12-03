@@ -139,7 +139,7 @@ export default function NoticeTab({ trip }: { trip: Trip }) {
               </p>
             )}
             <div className="row">
-              <MapLink provider={l.map_provider} name={l.name} />
+              <MapLink provider={l.map_provider} name={l.map_provider === 'google' ? `${l.name} ${l.address}`.trim() : l.address || l.name} />
               <button className="btn-text" onClick={() => setLodging(l)}>
                 編輯
               </button>
