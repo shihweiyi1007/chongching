@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parseMapUrl, readMapLink } from './maplink';
+import { parseMapUrl, placeName, readMapLink } from './maplink';
 import { wgsToGcj } from './maps';
 
 // 真實的 goo.gl/maps 短網址轉址結果：畫面中心和店家位置差了約 700 公尺
@@ -10,7 +10,7 @@ it('Google 取店家位置而不是畫面中心', () => {
   expect(parseMapUrl(GOOGLE)).toEqual({ provider: 'google', name: 'こなな 阪急三番街店', pos: [34.7043974, 135.4983071] });
   expect(parseMapUrl('https://www.google.com/maps?q=25.0339,121.5645')?.pos).toEqual([25.0339, 121.5645]);
   expect(parseMapUrl('https://www.google.com/maps/@34.7,135.5,15z')?.pos).toEqual([34.7, 135.5]);
-  expect(parseMapUrl('https://maps.google.com/?q=清水寺&ftid=0x1:0x2')).toEqual({ provider: 'google', name: '清水寺', pos: null });
+  expect(parseMapUrl('https://maps.google.com/?q=清水寺&ftid=0x1:0x2')).toMatchObject({ provider: 'google', name: '清水寺', pos: null });
 });
 
 it('高德座標換算回一般座標', () => {
@@ -18,12 +18,23 @@ it('高德座標換算回一般座標', () => {
   for (const url of [
     `https://uri.amap.com/marker?position=${lng},${lat}&name=解放碑`,
     `https://wb.amap.com/?p=B0017,${lat},${lng},解放碑,民權路`,
+    `https://wb.amap.com/?q=${lat},${lng},解放碑`,
   ]) {
     const link = parseMapUrl(url)!;
     expect(link.name).toBe('解放碑');
     expect(link.pos![0]).toBeCloseTo(29.5572, 5);
     expect(link.pos![1]).toBeCloseTo(106.577, 5);
   }
+});
+
+it('手機分享的連結沒有座標時，拆出店名並推算大概位置', () => {
+  expect(placeName('〒540-8501 大阪府大阪市中央区大手前４丁目１−２０ NHK大阪ホール')).toBe('NHK大阪ホール');
+  expect(placeName('銀座廣場飯店 2 Chome-11-6 Ginza, Chuo City, Tokyo 104-0061日本')).toBe('銀座廣場飯店');
+  expect(placeName('Trattoria no zu Totó, Via dei Candelai, 110, 90134 Palermo PA')).toBe('Trattoria no zu Totó');
+  expect(placeName('25 Whiting Square, Boston PE21 9JW, UK')).toBe('25 Whiting Square');
+  const link = parseMapUrl('https://www.google.com/maps/place/NHK/data=!4m2!3m1!1s0x6000e7318cebf8ab:0x455bf6b0e3599d16')!;
+  expect(link.near![0]).toBeCloseTo(34.68, 1);
+  expect(link.near![1]).toBeCloseTo(135.52, 1);
 });
 
 it('Naver 與不認得的網址', () => {

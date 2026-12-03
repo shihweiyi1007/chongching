@@ -70,6 +70,11 @@ input:not([type='checkbox']), select, textarea {
   width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto;
   padding: 20px; background: var(--paper); color: var(--ink); border: var(--line); border-radius: 22px;
 }
+.modal form > .btn.primary { position: sticky; bottom: -4px; z-index: 2; width: 100%; box-shadow: 0 0 0 20px var(--paper); }
+.segment { display: flex; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; }
+.segment button { flex: 1; min-height: 44px; background: #fff; border: 0; }
+.segment button + button { border-left: 2px solid var(--ink); }
+.segment button[aria-pressed='true'] { background: var(--accent); }
 .modal::backdrop { background: rgb(59 47 42 / .45); }
 .modal h2 { margin-bottom: 14px; }
 .modal-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; background: none; border: 0; font-size: 28px; line-height: 1; }
@@ -78,8 +83,8 @@ input:not([type='checkbox']), select, textarea {
 .sticky-note textarea { margin: 12px 0; }
 
 .picker { border: 2px dashed var(--soft); border-radius: 16px; margin: 0 0 14px; padding: 10px; min-width: 0; }
-.picker-map { height: 200px; margin: 10px 0; border-radius: 12px; }
-.paste { margin-top: 10px; }
+.picker .hint { margin: 8px 0; }
+.picker-map { z-index: 0; height: 180px; border-radius: 12px; }
 .candidates button[aria-pressed='true'] { background: var(--accent); }
 .candidates button { width: 100%; text-align: left; padding: 8px; background: #fff; border: 0; border-bottom: 1px solid #e6dccb; font-size: 14px; }
 
@@ -149,7 +154,7 @@ input:not([type='checkbox']), select, textarea {
 .day-tabs button { flex: none; min-width: 66px; padding: 6px 12px; background: var(--card); border: var(--line); border-radius: 16px; line-height: 1.25; }
 .day-tabs button[aria-pressed='true'] { background: var(--accent); }
 .day-tabs small { display: block; }
-.add-item { display: flex; width: fit-content; margin-left: auto; position: sticky; bottom: calc(var(--tabbar) + 10px); z-index: 5; }
+.add-item { display: flex; width: fit-content; margin: 14px 0 14px auto; box-shadow: 0 3px 0 var(--ink); position: sticky; bottom: calc(var(--tabbar) + 10px); z-index: 5; }
 .timeline > li { position: relative; padding: 0 0 18px 62px; }
 .timeline > li::before { content: ''; position: absolute; left: 50px; top: 0; bottom: 0; border-left: 3px dashed var(--ink); }
 .timeline > li::after { content: ''; position: absolute; left: 44px; top: 16px; width: 15px; height: 15px; background: var(--accent); border: var(--line); border-radius: 50%; }

@@ -133,7 +133,7 @@ export default function ItineraryTab({ trip }: { trip: Trip }) {
       ) : (
         <EmptyState sticker="run">這天還沒有行程。</EmptyState>
       )}
-      <button className="btn primary wide add-item" onClick={() => open('new')}>
+      <button className="btn primary add-item" onClick={() => open('new')}>
         ＋ 新增行程
       </button>
 

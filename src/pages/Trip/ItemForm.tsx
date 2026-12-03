@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { PlacePicker } from '../../components/PlacePicker';
 import { Field, Modal, ProviderSelect, StarRating } from '../../components/ui';
 import { useSave, type Item } from '../../lib/api';
-import type { MapLink } from '../../lib/maplink';
 import { searchPlace, type LatLng, type Provider } from '../../lib/maps';
 
 interface Props {
@@ -37,16 +36,11 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
     setAutoLocate(false);
   };
 
-  const readLink = (link: MapLink) => {
-    setProvider(link.provider);
-    if (!name.trim()) setName(link.name);
-  };
-
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     // 只找旅行地點附近，免得「午餐」這種名稱配對到世界另一邊
-    const found = autoLocate && center ? (await searchPlace(name, center, true).catch(() => []))[0]?.pos : undefined;
+    const found = autoLocate && center ? (await searchPlace(name, center, 1).catch(() => []))[0]?.pos : undefined;
     const at = found ?? pos;
     save.mutate(
       {
@@ -66,9 +60,7 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
   return (
     <Modal title={item ? '編輯行程' : '新增行程'} onClose={onClose}>
       <form onSubmit={submit}>
-        <Field label="地名">
-          <input required value={name} onChange={(e) => rename(e.target.value)} />
-        </Field>
+        <PlacePicker name={name} value={pos} center={center} onName={rename} onProvider={setProvider} onChange={pick} />
         <div className="row">
           <Field label="時間">
             <input required type="time" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -78,7 +70,6 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
           </Field>
         </div>
         <ProviderSelect value={provider} onChange={setProvider} />
-        <PlacePicker query={name} value={pos} center={center} onLink={readLink} onChange={pick} />
         <Field label="來這裡做什麼">
           <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>

@@ -193,9 +193,11 @@ export const imageUrl = (path: string) => supabase.storage.from(BUCKET).getPubli
 
 /** 展開地圖短網址（瀏覽器不能自己追轉址，由資料庫函式代勞，見 supabase/map-links.sql）。 */
 export async function expandMapLink(link: string): Promise<string[]> {
-  const { data, error } = await supabase.rpc('resolve_map_link', { link });
-  if (error) throw new Error('讀不到這個短網址。用瀏覽器打開它，再貼網址列的長網址試試。');
-  return data as string[];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await supabase.rpc('resolve_map_link', { link });
+    if (!error) return data as string[]; // 高德偶爾會連線逾時，重試通常就好
+  }
+  throw new Error('讀不到這個短網址，晚點再試，或直接輸入地名。');
 }
 
 export function useSetting(key: string) {

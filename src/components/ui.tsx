@@ -117,15 +117,16 @@ export function StarRating({ value, onChange }: { value: number | null; onChange
 
 export function ProviderSelect({ value, onChange }: { value: Provider; onChange: (p: Provider) => void }) {
   return (
-    <Field label="用哪個地圖開啟">
-      <select value={value} onChange={(e) => onChange(e.target.value as Provider)}>
+    <div className="field">
+      <span>用哪個地圖開啟</span>
+      <div className="segment" role="group" aria-label="用哪個地圖開啟">
         {(Object.keys(PROVIDER_LABEL) as Provider[]).map((p) => (
-          <option key={p} value={p}>
+          <button type="button" key={p} aria-pressed={p === value} onClick={() => onChange(p)}>
             {PROVIDER_LABEL[p]}
-          </option>
+          </button>
         ))}
-      </select>
-    </Field>
+      </div>
+    </div>
   );
 }
 

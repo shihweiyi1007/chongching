@@ -84,9 +84,10 @@ export interface Candidate {
   pos: LatLng;
 }
 
-/** OpenStreetMap 地名搜尋，有給 near 時優先找那附近的，nearOnly 則只找附近。公用服務，只在使用者操作時呼叫。 */
-export async function searchPlace(query: string, near?: LatLng | null, nearOnly = false): Promise<Candidate[]> {
-  const box = near ? `&viewbox=${near[1] - 1},${near[0] + 1},${near[1] + 1},${near[0] - 1}${nearOnly ? '&bounded=1' : ''}` : '';
+/** OpenStreetMap 地名搜尋，有給 near 時優先找那附近的；再給 within（度）就只找這個範圍內。公用服務，只在使用者操作時呼叫。 */
+export async function searchPlace(query: string, near?: LatLng | null, within?: number): Promise<Candidate[]> {
+  const r = within ?? 1;
+  const box = near ? `&viewbox=${near[1] - r},${near[0] + r},${near[1] + r},${near[0] - r}${within ? '&bounded=1' : ''}` : '';
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW${box}&q=${encodeURIComponent(query)}`,
   );

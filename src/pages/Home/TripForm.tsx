@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { PlacePicker } from '../../components/PlacePicker';
 import { Field, Modal } from '../../components/ui';
-import { useSave, type Trip } from '../../lib/api';
+import { expandMapLink, useSave, type Trip } from '../../lib/api';
 import { splitPlaces, tripPlaces, type TripPlace } from '../../lib/logic';
+import { hasLink, readMapLink } from '../../lib/maplink';
 import { searchPlace, type LatLng } from '../../lib/maps';
 import { DayMap } from '../Trip/DayOverview';
 
@@ -66,9 +67,10 @@ function PlaceRow({ place, number, many, start, end, onChange, onRemove }: Place
       </button>
       {adjusting && (
         <PlacePicker
-          query={place.name}
+          name={place.name}
           value={posOf(place)}
           center={null}
+          onName={(value) => onChange({ name: value })}
           onChange={(p) => onChange({ lat: p?.[0] ?? null, lng: p?.[1] ?? null })}
         />
       )}
@@ -101,6 +103,11 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
   /** 把輸入框裡的地名變成地點，位置用名稱自動找。 */
   const locateTyped = async () => {
     const added: PlaceDraft[] = [];
+    if (hasLink(typed)) {
+      const link = await readMapLink(typed, expandMapLink).catch(() => null);
+      if (!link?.name) return added;
+      return [{ name: link.name, lat: link.pos?.[0] ?? null, lng: link.pos?.[1] ?? null, from: start, to: end, key: crypto.randomUUID() }];
+    }
     for (const placeName of splitPlaces(typed)) {
       const pos = await firstMatch(placeName);
       added.push({ name: placeName, lat: pos?.[0] ?? null, lng: pos?.[1] ?? null, from: start, to: end, key: crypto.randomUUID() });
