@@ -69,7 +69,6 @@ function PlaceRow({ place, number, many, start, end, onChange, onRemove }: Place
           query={place.name}
           value={posOf(place)}
           center={null}
-          chinaCoords={false}
           onChange={(p) => onChange({ lat: p?.[0] ?? null, lng: p?.[1] ?? null })}
         />
       )}

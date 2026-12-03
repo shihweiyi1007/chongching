@@ -25,6 +25,7 @@ function tLng(x: number, y: number) {
 function usesGcj(lat: number, lng: number) {
   if (lat < 18 || lat > 54 || lng < 73 || lng > 135.1) return false;
   if (lng > 124.5 && lat < 41) return false; // 韓國、日本
+  if (lng > 119.9 && lat < 25.4) return false; // 台灣
   if (lat < 21.5 && lng < 108) return false; // 越南、寮國、泰國
   return !(lat < 27.5 && lng < 97.5); // 印度、緬甸
 }

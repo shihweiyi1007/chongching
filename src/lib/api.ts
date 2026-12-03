@@ -191,6 +191,13 @@ export async function uploadImage(tripId: string, file: File): Promise<string> {
 
 export const imageUrl = (path: string) => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
+/** 展開地圖短網址（瀏覽器不能自己追轉址，由資料庫函式代勞，見 supabase/map-links.sql）。 */
+export async function expandMapLink(link: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc('resolve_map_link', { link });
+  if (error) throw new Error('讀不到這個短網址。用瀏覽器打開它，再貼網址列的長網址試試。');
+  return data as string[];
+}
+
 export function useSetting(key: string) {
   return useQuery({
     queryKey: ['db', 'settings', key],

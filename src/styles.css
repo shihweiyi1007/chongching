@@ -79,7 +79,7 @@ input:not([type='checkbox']), select, textarea {
 
 .picker { border: 2px dashed var(--soft); border-radius: 16px; margin: 0 0 14px; padding: 10px; min-width: 0; }
 .picker-map { height: 200px; margin: 10px 0; border-radius: 12px; }
-.picker summary { padding: 10px 0; color: var(--soft); cursor: pointer; }
+.paste { margin-top: 10px; }
 .candidates button[aria-pressed='true'] { background: var(--accent); }
 .candidates button { width: 100%; text-align: left; padding: 8px; background: #fff; border: 0; border-bottom: 1px solid #e6dccb; font-size: 14px; }
 

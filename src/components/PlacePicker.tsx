@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { expandMapLink } from '../lib/api';
+import { readMapLink, type MapLink } from '../lib/maplink';
 import { gcjToWgs, parseLatLng, searchPlace, type Candidate, type LatLng } from '../lib/maps';
 
 export function OsmTiles() {
@@ -35,16 +37,14 @@ interface Props {
   query: string;
   value: LatLng | null;
   center: LatLng | null;
-  chinaCoords: boolean; // 貼上的座標預設是否為中國地圖座標（GCJ-02）
+  onLink?: (link: MapLink) => void; // 貼上地圖連結時，一併帶回地名與地圖平台
   onChange: (pos: LatLng | null) => void;
 }
 
-export function PlacePicker({ query, value, center, chinaCoords, onChange }: Props) {
+export function PlacePicker({ query, value, center, onLink, onChange }: Props) {
   const [results, setResults] = useState<Candidate[]>([]);
   const [message, setMessage] = useState('');
   const [pasted, setPasted] = useState('');
-  const [gcj, setGcj] = useState(chinaCoords);
-  useEffect(() => setGcj(chinaCoords), [chinaCoords]);
 
   const search = async () => {
     setMessage('搜尋中…');
@@ -59,11 +59,23 @@ export function PlacePicker({ query, value, center, chinaCoords, onChange }: Pro
     }
   };
 
-  const applyPasted = () => {
-    const pos = parseLatLng(pasted);
-    if (!pos) return setMessage('座標格式看不懂，要填「緯度, 經度」兩個數字。');
-    setMessage('');
-    onChange(gcj ? gcjToWgs(...pos) : pos);
+  /** 地圖連結或「緯度, 經度」都可以。 */
+  const applyPasted = async (text: string) => {
+    setResults([]);
+    const typed = parseLatLng(text);
+    if (typed) {
+      setMessage('');
+      return onChange(gcjToWgs(...typed)); // 在中國從地圖複製的座標都有偏移
+    }
+    setMessage('讀取連結中…');
+    try {
+      const link = await readMapLink(text, expandMapLink);
+      if (link) onLink?.(link);
+      if (link?.pos) onChange(link.pos);
+      setMessage(link?.pos ? '' : '這個連結裡沒有位置，換一個連結，或用名稱找。');
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
   };
 
   return (
@@ -101,19 +113,23 @@ export function PlacePicker({ query, value, center, chinaCoords, onChange }: Pro
           </ul>
         </>
       )}
-      <details>
-        <summary>找不到？手動輸入座標</summary>
-        <div className="row">
-          <input aria-label="貼上座標" placeholder="緯度, 經度" value={pasted} onChange={(e) => setPasted(e.target.value)} />
-          <button type="button" className="btn small" disabled={!pasted.trim()} onClick={applyPasted}>
-            套用
-          </button>
-        </div>
-        <label className="check">
-          <input type="checkbox" checked={gcj} onChange={(e) => setGcj(e.target.checked)} />
-          這是從高德或中國境內 Google 地圖複製的座標
-        </label>
-      </details>
+      <div className="row paste">
+        <input
+          aria-label="貼上地圖連結"
+          placeholder="或貼上 Google、高德、Naver 地圖連結"
+          value={pasted}
+          onChange={(e) => setPasted(e.target.value)}
+          onPaste={(e) => {
+            e.preventDefault();
+            const text = e.clipboardData.getData('text');
+            setPasted(text);
+            applyPasted(text);
+          }}
+        />
+        <button type="button" className="btn small" disabled={!pasted.trim()} onClick={() => applyPasted(pasted)}>
+          套用
+        </button>
+      </div>
     </fieldset>
   );
 }

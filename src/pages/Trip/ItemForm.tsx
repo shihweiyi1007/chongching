@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { PlacePicker } from '../../components/PlacePicker';
 import { Field, Modal, ProviderSelect, StarRating } from '../../components/ui';
 import { useSave, type Item } from '../../lib/api';
+import type { MapLink } from '../../lib/maplink';
 import { searchPlace, type LatLng, type Provider } from '../../lib/maps';
 
 interface Props {
@@ -34,6 +35,11 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
   const pick = (value: LatLng | null) => {
     setPos(value);
     setAutoLocate(false);
+  };
+
+  const readLink = (link: MapLink) => {
+    setProvider(link.provider);
+    if (!name.trim()) setName(link.name);
   };
 
   const submit = async (e: FormEvent) => {
@@ -72,7 +78,7 @@ export default function ItemForm({ item, tripId, day, center, onClose, onSaved }
           </Field>
         </div>
         <ProviderSelect value={provider} onChange={setProvider} />
-        <PlacePicker query={name} value={pos} center={center} chinaCoords={provider === 'amap'} onChange={pick} />
+        <PlacePicker query={name} value={pos} center={center} onLink={readLink} onChange={pick} />
         <Field label="來這裡做什麼">
           <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
