@@ -27,6 +27,7 @@ button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid #2a78d6; outline-offset: 2px; }
 h3 { display: flex; align-items: center; gap: 8px; }
 .doodle { flex: none; vertical-align: middle; }
+picture { display: contents; }
 .sticker { object-fit: contain; }
 
 /* 共用元件 */

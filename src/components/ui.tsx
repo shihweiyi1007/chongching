@@ -1,14 +1,21 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PROVIDER_LABEL, mapUrl, type LatLng, type Provider } from '../lib/maps';
 
-// 貼圖檔放在 public/stickers/<名稱>.png，要換圖直接換檔案
+// 貼圖放在 public/stickers/：<名稱>.png 是靜態圖，<名稱>.webp 是動圖，要換圖直接換檔案
 export type StickerName =
   | 'cheer' | 'dance' | 'wave' | 'hug' | 'heart' | 'sleep'
   | 'alert' | 'cry' | 'sulk' | 'walk' | 'run' | 'sunny'
   | 'write' | 'gift' | 'bed' | 'puzzled' | 'thumbs' | 'backpack';
 
+/** 60px 以上用動圖，小圖示和開了「減少動態效果」的裝置用靜態圖。 */
 export function Sticker({ name, size = 96 }: { name: StickerName; size?: number }) {
-  return <img className="sticker" src={`${import.meta.env.BASE_URL}stickers/${name}.png`} width={size} height={size} alt="" />;
+  const file = `${import.meta.env.BASE_URL}stickers/${name}`;
+  return (
+    <picture>
+      <source srcSet={`${file}.png`} media="(prefers-reduced-motion: reduce)" />
+      <img className="sticker" src={`${file}.${size >= 60 ? 'webp' : 'png'}`} width={size} height={size} alt="" />
+    </picture>
+  );
 }
 
 export function EmptyState({ sticker, children }: { sticker: StickerName; children: ReactNode }) {

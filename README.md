@@ -29,6 +29,6 @@ npm run build   # 型別檢查與建置
 
 ## 換貼圖
 
-直接替換 `public/stickers/` 裡的同名 PNG。標籤用的小圖示畫在 `src/components/Doodle.tsx`。
+直接替換 `public/stickers/` 裡的同名檔案（`.png` 是靜態圖，`.webp` 是動圖）。標籤用的小圖示畫在 `src/components/Doodle.tsx`。
 
 官方線條小狗（Maltese）貼圖的版權屬於 Moonlab Studio，這裡未取得授權，權利人要求時需撤下。
