@@ -53,6 +53,20 @@ export function tripPlaces(t: Located): TripPlace[] {
   return [{ name: t.location, lat: t.lat, lng: t.lng, from: t.start_date, to: t.end_date }];
 }
 
+const COUNTRIES = ['日本', '韓國', '南韓', '中國', '台灣', '臺灣', '香港', '澳門', '泰國', '越南', '新加坡', '馬來西亞', '印尼', '菲律賓', '美國', '加拿大', '英國', '法國', '德國', '義大利', '西班牙', '瑞士', '澳洲', '紐西蘭'];
+
+/** 「日本大阪+京都」→ ['日本 大阪', '日本 京都']。開頭的國家會套用到後面沒寫國家的地點。 */
+export function splitPlaces(text: string): string[] {
+  const parts = text.split(/[+＋、，/／&＆]/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length < 2) return parts;
+  let country = '';
+  return parts.map((part) => {
+    const own = COUNTRIES.find((c) => part.startsWith(c));
+    if (own) country = own;
+    return `${country} ${own ? part.slice(own.length).trim() : part}`.trim();
+  });
+}
+
 /** 當天所在的地點；那天沒有安排地點時列出全部。 */
 export function placesOn(places: TripPlace[], day: string): TripPlace[] {
   const here = places.filter((p) => p.from <= day && day <= p.to);

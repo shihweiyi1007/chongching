@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { PlacePicker } from '../../components/PlacePicker';
 import { Field, Modal } from '../../components/ui';
 import { useSave, type Trip } from '../../lib/api';
-import { tripPlaces, type TripPlace } from '../../lib/logic';
+import { splitPlaces, tripPlaces, type TripPlace } from '../../lib/logic';
 import { searchPlace, type LatLng } from '../../lib/maps';
 
 export const CURRENCIES: Record<string, string> = {
@@ -22,24 +22,36 @@ export function CurrencySelect({ value, onChange }: { value: string; onChange: (
   );
 }
 
+type PlaceDraft = TripPlace & { key: string };
+
+/** 一格裡寫了多個地名時拆成多個地點，日期沿用原本那格。 */
+function expand(place: PlaceDraft): PlaceDraft[] {
+  const names = splitPlaces(place.name);
+  if (names.length < 2) return [place];
+  return names.map((name) => ({ ...place, name, lat: null, lng: null, key: crypto.randomUUID() }));
+}
+
 interface PlaceFieldsProps {
   place: TripPlace;
   many: boolean; // 只有一個地點時，日期就是整趟旅行，不用另外填
   start: string;
   end: string;
   onChange: (patch: Partial<TripPlace>) => void;
+  onSplit: () => void;
   onRemove: () => void;
 }
 
-function PlaceFields({ place, many, start, end, onChange, onRemove }: PlaceFieldsProps) {
+function PlaceFields({ place, many, start, end, onChange, onSplit, onRemove }: PlaceFieldsProps) {
   const [showMap, setShowMap] = useState(false);
+  const names = splitPlaces(place.name);
+  const combined = names.length > 1;
   const pos: LatLng | null = place.lat != null && place.lng != null ? [place.lat, place.lng] : null;
   return (
     <div className="place">
       <Field label="地點">
         <input
           required
-          placeholder="例如：日本 東京"
+          placeholder="例如：日本大阪+京都"
           value={place.name}
           onChange={(e) => onChange({ name: e.target.value, lat: null, lng: null })}
         />
@@ -54,17 +66,24 @@ function PlaceFields({ place, many, start, end, onChange, onRemove }: PlaceField
           </Field>
         </div>
       )}
+      {combined && <p className="hint">會存成 {names.length} 個地點：{names.join('、')}</p>}
       <div className="row between">
-        <button type="button" className="btn-text" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
-          {showMap ? '收起地圖' : '用地圖看位置'}
-        </button>
+        {combined ? (
+          <button type="button" className="btn-text" onClick={onSplit}>
+            分開設定日期和位置
+          </button>
+        ) : (
+          <button type="button" className="btn-text" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
+            {showMap ? '收起地圖' : '用地圖看位置'}
+          </button>
+        )}
         {many && (
           <button type="button" className="btn-text" onClick={onRemove}>
             移除地點
           </button>
         )}
       </div>
-      {showMap && (
+      {showMap && !combined && (
         <PlacePicker
           query={place.name}
           value={pos}
@@ -85,7 +104,7 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
   const [start, setStart] = useState(trip?.start_date ?? '');
   const [end, setEnd] = useState(trip?.end_date ?? '');
   const [busy, setBusy] = useState(false);
-  const [places, setPlaces] = useState(() =>
+  const [places, setPlaces] = useState<PlaceDraft[]>(() =>
     (trip ? tripPlaces(trip) : [{ name: '', lat: null, lng: null, from: '', to: '' }]).map((p) => ({ ...p, key: crypto.randomUUID() })),
   );
   const many = places.length > 1;
@@ -111,7 +130,7 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
     setBusy(true);
     try {
       const saved: TripPlace[] = [];
-      for (const { key, ...p } of places) {
+      for (const { key, ...p } of places.flatMap(expand)) {
         // 沒有手動設定位置就用名稱自動找；找不到仍可儲存，只是沒有天氣
         const found = p.lat == null ? (await searchPlace(p.name).catch(() => []))[0]?.pos : undefined;
         saved.push({
@@ -158,6 +177,7 @@ export default function TripForm({ trip, onClose }: { trip?: Trip; onClose: () =
             start={start}
             end={end}
             onChange={(patch) => setPlaces((all) => all.map((x) => (x.key === p.key ? { ...x, ...patch } : x)))}
+            onSplit={() => setPlaces(places.flatMap((x) => (x.key === p.key ? expand(x) : [x])))}
             onRemove={() => setPlaces(places.filter((x) => x.key !== p.key))}
           />
         ))}

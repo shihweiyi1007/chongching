@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAINBOW, averageRate, averageRating, groupOverlaps, placesOn, rainbowColors, rainbowCount, splitTrips, tripDays } from './logic';
+import { RAINBOW, averageRate, averageRating, groupOverlaps, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
 import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
 
 const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
@@ -29,6 +29,13 @@ it('換城市那天同時列出兩個地點', () => {
   const places = [place('東京', '2026-01-01', '2026-01-03'), place('大阪', '2026-01-03', '2026-01-05')];
   const names = (day: string) => placesOn(places, day).map((p) => p.name).join();
   expect(['2026-01-02', '2026-01-03', '2026-01-04'].map(names)).toEqual(['東京', '東京,大阪', '大阪']);
+});
+
+it('一次輸入多個地點會拆開，並補上國家', () => {
+  expect(splitPlaces('日本大阪+京都')).toEqual(['日本 大阪', '日本 京都']);
+  expect(splitPlaces('韓國首爾、釜山、日本 福岡')).toEqual(['韓國 首爾', '韓國 釜山', '日本 福岡']);
+  expect(splitPlaces('台北 / 台中')).toEqual(['台北', '台中']);
+  expect(splitPlaces('和歌山')).toEqual(['和歌山']);
 });
 
 it('旅行天數跨月', () => {
