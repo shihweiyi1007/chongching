@@ -1,0 +1,141 @@
+import dayjs from 'dayjs';
+import { useEffect, useRef, useState } from 'react';
+import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating } from '../../components/ui';
+import { useRemove, useRows, useSave, type Item, type Trip } from '../../lib/api';
+import { groupOverlaps, toMinutes, tripDays } from '../../lib/logic';
+import type { LatLng } from '../../lib/maps';
+import { DayMap, WeatherCard, type Stop } from './DayOverview';
+import ItemForm from './ItemForm';
+
+const posOf = (p: { lat: number | null; lng: number | null }): LatLng | null =>
+  p.lat != null && p.lng != null ? [p.lat, p.lng] : null;
+
+function stayText(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${h} 小時`, m && `${m} 分鐘`].filter(Boolean).join(' ');
+}
+
+interface CardProps {
+  item: Item;
+  focused: boolean;
+  onEdit: (item: Item) => void;
+}
+
+function ItemCard({ item, focused, onEdit }: CardProps) {
+  const ref = useRef<HTMLElement>(null);
+  const save = useSave('itinerary_items');
+  const remove = useRemove('itinerary_items');
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [focused]);
+
+  return (
+    <article ref={ref} className={`card item${focused ? ' flash' : ''}`}>
+      <button type="button" className="item-main" aria-label={`編輯 ${item.place_name}`} onClick={() => onEdit(item)}>
+        <time>{item.start_time.slice(0, 5)}</time>
+        <h3>{item.place_name}</h3>
+        {item.stay_minutes > 0 && <p className="hint">預計停留 {stayText(item.stay_minutes)}</p>}
+        {item.description && <p>{item.description}</p>}
+        {item.tip && <p className="tip">Tip：{item.tip}</p>}
+      </button>
+      <StarRating value={item.rating} onChange={(rating) => save.mutate({ id: item.id, rating })} />
+      <div className="row between">
+        <MapLink provider={item.map_provider} name={item.place_name} pos={posOf(item)} />
+        <DeleteButton what={item.place_name} onConfirm={() => remove.mutateAsync(item.id)} />
+      </div>
+    </article>
+  );
+}
+
+function OverlapFolder({ items, focusId, onEdit }: { items: Item[]; focusId: string | null; onEdit: (i: Item) => void }) {
+  const [open, setOpen] = useState(false);
+  const hasFocus = items.some((i) => i.id === focusId);
+  useEffect(() => {
+    if (hasFocus) setOpen(true);
+  }, [hasFocus]);
+  return (
+    <div className="folder">
+      <button type="button" className="folder-tab" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <strong>{items.length} 個行程時間重疊</strong>
+        <span>{items.map((i) => i.place_name).join('、')}</span>
+        <span>{open ? '收起' : '打開'}</span>
+      </button>
+      {open && items.map((i) => <ItemCard key={i.id} item={i} focused={i.id === focusId} onEdit={onEdit} />)}
+    </div>
+  );
+}
+
+export default function ItineraryTab({ trip }: { trip: Trip }) {
+  const { data, error } = useRows('itinerary_items', trip.id);
+  const days = tripDays(trip.start_date, trip.end_date);
+  const [picked, setPicked] = useState(days[0]);
+  const [editing, setEditing] = useState<Item | 'new' | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+
+  if (error) return <LoadError error={error} />;
+  if (!data) return <Loading />;
+
+  const day = days.includes(picked) ? picked : days[0]; // 改過旅行日期後，原本選的日子可能已不存在
+  const items = data
+    .filter((i) => i.day_date === day)
+    .sort((a, b) => toMinutes(a.start_time) - toMinutes(b.start_time));
+  const stops: Stop[] = items.flatMap((i) => {
+    const pos = posOf(i);
+    return pos ? [{ id: i.id, name: i.place_name, pos }] : [];
+  });
+  const home = posOf(trip);
+  const open = (target: Item | 'new') => {
+    setFocusId(null);
+    setEditing(target);
+  };
+
+  return (
+    <>
+      <div className="overview">
+        <DayMap stops={stops} center={home} />
+        <WeatherCard pos={stops[0]?.pos ?? home} date={day} />
+      </div>
+
+      <div className="day-tabs" role="group" aria-label="選擇日期">
+        {days.map((d, i) => (
+          <button key={d} aria-pressed={d === day} onClick={() => setPicked(d)}>
+            Day{i + 1}
+            <small>{dayjs(d).format('M/D')}</small>
+          </button>
+        ))}
+      </div>
+
+      {items.length ? (
+        <ol className="timeline">
+          {groupOverlaps(items).map((group) => (
+            <li key={group[0].id}>
+              <span className="tick">{group[0].start_time.slice(0, 5)}</span>
+              {group.length === 1 ? (
+                <ItemCard item={group[0]} focused={group[0].id === focusId} onEdit={open} />
+              ) : (
+                <OverlapFolder items={group} focusId={focusId} onEdit={open} />
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <EmptyState sticker="run">這天還沒有行程。</EmptyState>
+      )}
+      <button className="btn primary wide" onClick={() => open('new')}>
+        ＋ 新增行程
+      </button>
+
+      {editing && (
+        <ItemForm
+          item={editing === 'new' ? undefined : editing}
+          tripId={trip.id}
+          day={day}
+          center={stops[0]?.pos ?? home}
+          onClose={() => setEditing(null)}
+          onSaved={setFocusId}
+        />
+      )}
+    </>
+  );
+}

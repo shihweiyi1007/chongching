@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { RAINBOW, averageRate, averageRating, groupOverlaps, rainbowColors, rainbowCount, splitTrips, tripDays } from './logic';
+import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
+
+const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
+
+describe('彩虹', () => {
+  it('依出發日配色，第八趟回到第一色', () => {
+    const trips = Array.from({ length: 8 }, (_, i) => trip(`t${i}`, `2026-0${i + 1}-01`)).reverse();
+    const colors = rainbowColors(trips);
+    expect(colors.get('t0')).toBe(RAINBOW[0]);
+    expect(colors.get('t7')).toBe(RAINBOW[0]);
+    expect(colors.get('t6')).toBe(RAINBOW[6]);
+  });
+  it('滿七趟算一道彩虹', () => {
+    expect([0, 6, 7, 14].map(rainbowCount)).toEqual([0, 0, 1, 2]);
+  });
+});
+
+it('今天結束的旅行仍在規劃中，兩排各自排序', () => {
+  const trips = [trip('old', '2026-01-01'), trip('far', '2026-12-20'), trip('recent', '2026-05-01'), trip('today', '2026-06-01')];
+  const { planning, done } = splitTrips(trips, '2026-06-01');
+  expect(planning.map((t) => t.id)).toEqual(['today', 'far']);
+  expect(done.map((t) => t.id)).toEqual(['recent', 'old']);
+});
+
+it('旅行天數跨月', () => {
+  expect(tripDays('2026-02-27', '2026-03-01')).toEqual(['2026-02-27', '2026-02-28', '2026-03-01']);
+});
+
+it('重疊的行程同組，剛好接續的不算重疊', () => {
+  const at = (start_time: string, stay_minutes: number) => ({ start_time, stay_minutes });
+  const groups = groupOverlaps([at('11:00', 60), at('09:00', 60), at('09:30', 90), at('12:00', 0), at('12:00', 0)]);
+  expect(groups.map((g) => g.map((i) => i.start_time))).toEqual([['09:00', '09:30'], ['11:00'], ['12:00', '12:00']]);
+});
+
+it('平均評價略過未評分，平均匯率只算當地幣別', () => {
+  expect(averageRating([{ rating: 5 }, { rating: null }, { rating: 4 }])).toBe(4.5);
+  expect(averageRating([{ rating: null }])).toBeNull();
+  const expenses = [
+    { amount: 100, amount_twd: 400, currency: 'CNY' },
+    { amount: 300, amount_twd: 1400, currency: 'CNY' },
+    { amount: 999, amount_twd: 999, currency: 'TWD' },
+  ];
+  expect(averageRate(expenses, 'CNY')).toBe(4.5);
+});
+
+it('座標換算可還原，經緯度順序自動判斷', () => {
+  const [lat, lng] = gcjToWgs(...wgsToGcj(29.5572, 106.577));
+  expect(lat).toBeCloseTo(29.5572, 5);
+  expect(lng).toBeCloseTo(106.577, 5);
+  expect(parseLatLng('106.577, 29.557')).toEqual([29.557, 106.577]);
+  expect(parseLatLng('解放碑')).toBeNull();
+});

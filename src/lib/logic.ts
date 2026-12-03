@@ -1,0 +1,82 @@
+// 不依賴畫面與網路的純邏輯，測試在 logic.test.ts。
+
+export const RAINBOW = ['#ff9a9a', '#ffc078', '#ffe066', '#a5e09a', '#8fd3f4', '#9db2ff', '#d3a6f5'];
+
+interface Dated {
+  id: string;
+  start_date: string;
+  end_date: string;
+}
+
+/** 依出發日排序，循環使用彩虹七色。 */
+export function rainbowColors(trips: Dated[]): Map<string, string> {
+  const sorted = [...trips].sort((a, b) => a.start_date.localeCompare(b.start_date) || a.id.localeCompare(b.id));
+  return new Map(sorted.map((t, i) => [t.id, RAINBOW[i % RAINBOW.length]]));
+}
+
+/** 已經集滿幾道完整的彩虹。 */
+export const rainbowCount = (tripCount: number) => Math.floor(tripCount / RAINBOW.length);
+
+export function splitTrips<T extends Dated>(trips: T[], today: string) {
+  return {
+    planning: trips.filter((t) => t.end_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date)),
+    done: trips.filter((t) => t.end_date < today).sort((a, b) => b.end_date.localeCompare(a.end_date)),
+  };
+}
+
+export function tripDays(start: string, end: string): string[] {
+  const days: string[] = [];
+  const d = new Date(`${start}T00:00:00Z`);
+  const last = new Date(`${end}T00:00:00Z`);
+  for (; d <= last; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
+  return days;
+}
+
+export function toMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+interface Timed {
+  start_time: string;
+  stay_minutes: number;
+}
+
+/** 依時間排序，並把時間重疊的行程放進同一組（畫面上顯示成資料夾）。 */
+export function groupOverlaps<T extends Timed>(items: T[]): T[][] {
+  const sorted = [...items].sort((a, b) => toMinutes(a.start_time) - toMinutes(b.start_time));
+  const groups: T[][] = [];
+  let groupEnd = -1;
+  for (const item of sorted) {
+    const start = toMinutes(item.start_time);
+    const end = start + Math.max(item.stay_minutes, 1); // 沒填停留時間時，同一分鐘開始仍算重疊
+    if (groups.length && start < groupEnd) {
+      groups[groups.length - 1].push(item);
+      groupEnd = Math.max(groupEnd, end);
+    } else {
+      groups.push([item]);
+      groupEnd = end;
+    }
+  }
+  return groups;
+}
+
+export function averageRating(items: { rating: number | null }[]): number | null {
+  const rated = items.flatMap((i) => (i.rating == null ? [] : [i.rating]));
+  return rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
+}
+
+interface Spent {
+  amount: number;
+  amount_twd: number;
+  currency: string;
+}
+
+export const totalTwd = (expenses: Spent[]) => expenses.reduce((sum, e) => sum + e.amount_twd, 0);
+
+/** 以金額加權的平均匯率，只計算該旅行當地幣別的花費。 */
+export function averageRate(expenses: Spent[], currency: string): number | null {
+  const local = expenses.filter((e) => e.currency === currency);
+  const amount = local.reduce((sum, e) => sum + e.amount, 0);
+  return amount > 0 ? totalTwd(local) / amount : null;
+}

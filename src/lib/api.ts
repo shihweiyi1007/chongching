@@ -1,0 +1,212 @@
+import { createClient } from '@supabase/supabase-js';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
+import type { Provider } from './maps';
+
+export const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+const supabase = createClient(SUPABASE_URL || 'http://localhost', SUPABASE_ANON_KEY || 'missing');
+const BUCKET = 'shopping-images';
+
+export interface Trip {
+  id: string;
+  name: string;
+  location: string;
+  lat: number | null;
+  lng: number | null;
+  currency: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface Item {
+  id: string;
+  trip_id: string;
+  day_date: string;
+  start_time: string;
+  place_name: string;
+  map_provider: Provider;
+  lat: number | null;
+  lng: number | null;
+  stay_minutes: number;
+  description: string;
+  tip: string;
+  rating: number | null;
+}
+
+export type ExpenseCategory = 'food' | 'shopping' | 'transport' | 'other';
+
+export interface Expense {
+  id: string;
+  trip_id: string;
+  spend_date: string;
+  name: string;
+  amount: number;
+  currency: string;
+  rate_to_twd: number;
+  amount_twd: number;
+  category: ExpenseCategory;
+}
+
+export interface ShoppingCategory {
+  id: string;
+  trip_id: string;
+  kind: string;
+}
+
+export interface ShoppingItem {
+  id: string;
+  trip_id: string;
+  category_id: string;
+  name: string;
+  where_to_buy: string;
+  image_path: string | null;
+  done: boolean;
+}
+
+export interface Lodging {
+  id: string;
+  trip_id: string;
+  name: string;
+  address: string;
+  phone: string;
+  map_provider: Provider;
+}
+
+export interface Flight {
+  id: string;
+  trip_id: string;
+  direction: 'outbound' | 'return';
+  flight_no: string;
+  flight_date: string | null;
+  flight_time: string | null;
+  airport: string;
+  map_provider: Provider;
+}
+
+export interface Note {
+  id: string;
+  trip_id: string;
+  content: string;
+}
+
+export interface Tables {
+  trips: Trip;
+  itinerary_items: Item;
+  expenses: Expense;
+  shopping_categories: ShoppingCategory;
+  shopping_items: ShoppingItem;
+  lodgings: Lodging;
+  flights: Flight;
+  notes: Note;
+}
+
+export interface TripWithStats extends Trip {
+  itinerary_items: Pick<Item, 'rating'>[];
+  expenses: Pick<Expense, 'amount' | 'amount_twd' | 'currency'>[];
+}
+
+export function useTrips() {
+  return useQuery({
+    queryKey: ['db', 'trips'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('trips')
+        .select('*, itinerary_items(rating), expenses(amount, amount_twd, currency)');
+      if (error) throw error;
+      return data as unknown as TripWithStats[];
+    },
+  });
+}
+
+/** 某趟旅行在指定資料表裡的所有資料，依建立時間排序。 */
+export function useRows<K extends Exclude<keyof Tables, 'trips'>>(table: K, tripId: string) {
+  return useQuery({
+    queryKey: ['db', table, tripId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from(table).select('*').eq('trip_id', tripId).order('created_at');
+      if (error) throw error;
+      return data as unknown as Tables[K][];
+    },
+  });
+}
+
+function useRefresh() {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: ['db'] });
+}
+
+/** 有 id 就更新，沒有就新增。重新抓完資料後才算完成。 */
+export function useSave<K extends keyof Tables>(table: K) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (draft: Partial<Tables[K]>) => {
+      const { id, ...values } = draft as any;
+      const query = id ? supabase.from(table).update(values).eq('id', id) : supabase.from(table).insert(values);
+      const { data, error } = await query.select().single();
+      if (error) throw error;
+      return data as unknown as Tables[K];
+    },
+    onSuccess: refresh,
+  });
+}
+
+// 刪掉這些資料時，底下的 shopping 圖片檔也要一起刪
+const IMAGE_OWNER: Partial<Record<keyof Tables, string>> = {
+  trips: 'trip_id',
+  shopping_categories: 'category_id',
+  shopping_items: 'id',
+};
+
+export function useRemove(table: keyof Tables) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const owner = IMAGE_OWNER[table];
+      let images: string[] = [];
+      if (owner) {
+        const { data, error } = await supabase
+          .from('shopping_items')
+          .select('image_path')
+          .eq(owner, id)
+          .not('image_path', 'is', null);
+        if (error) throw error;
+        images = data.map((row: any) => row.image_path as string);
+      }
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) throw error;
+      if (images.length) await supabase.storage.from(BUCKET).remove(images);
+    },
+    onSuccess: refresh,
+  });
+}
+
+export async function uploadImage(tripId: string, file: File): Promise<string> {
+  const path = `${tripId}/${crypto.randomUUID()}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+  if (error) throw error;
+  return path;
+}
+
+export const imageUrl = (path: string) => supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+
+export function useSetting(key: string) {
+  return useQuery({
+    queryKey: ['db', 'settings', key],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('settings').select('value').eq('key', key).maybeSingle();
+      if (error) throw error;
+      return (data?.value as string | undefined) ?? '';
+    },
+  });
+}
+
+export function useSaveSetting(key: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (value: string) => {
+      const { error } = await supabase.from('settings').upsert({ key, value });
+      if (error) throw error;
+    },
+    onSuccess: refresh,
+  });
+}

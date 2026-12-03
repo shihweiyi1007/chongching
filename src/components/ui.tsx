@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { PROVIDER_LABEL, mapUrl, type LatLng, type Provider } from '../lib/maps';
+
+// 貼圖檔放在 public/stickers/<名稱>.png，要換圖直接換檔案
+export type StickerName =
+  | 'cheer' | 'dance' | 'wave' | 'hug' | 'heart' | 'sleep'
+  | 'alert' | 'cry' | 'sulk' | 'walk' | 'run' | 'sunny'
+  | 'write' | 'gift' | 'bed' | 'puzzled' | 'thumbs' | 'backpack';
+
+export function Sticker({ name, size = 96 }: { name: StickerName; size?: number }) {
+  return <img className="sticker" src={`${import.meta.env.BASE_URL}stickers/${name}.png`} width={size} height={size} alt="" />;
+}
+
+export function EmptyState({ sticker, children }: { sticker: StickerName; children: ReactNode }) {
+  return (
+    <div className="empty">
+      <Sticker name={sticker} size={120} />
+      <p>{children}</p>
+    </div>
+  );
+}
+
+export const Loading = () => <EmptyState sticker="run">小狗正在跑過來…</EmptyState>;
+
+export function LoadError({ error }: { error: Error }) {
+  return <EmptyState sticker="cry">資料讀取失敗：{error.message}</EmptyState>;
+}
+
+interface ModalProps {
+  title?: string;
+  className?: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, className = '', onClose, children }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    if (!dialog.open) dialog.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} className={`modal ${className}`} onClose={onClose}>
+      <button type="button" className="modal-close" aria-label="關閉" onClick={onClose}>
+        ×
+      </button>
+      {title && <h2>{title}</h2>}
+      {children}
+    </dialog>
+  );
+}
+
+export function DeleteButton({ what, onConfirm }: { what: string; onConfirm: () => Promise<unknown> }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await onConfirm();
+      setAsking(false);
+    } catch {
+      // 錯誤訊息由 main.tsx 的 MutationCache 統一顯示
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="btn-text" onClick={() => setAsking(true)}>
+        刪除
+      </button>
+      {asking && (
+        <Modal onClose={() => setAsking(false)}>
+          <EmptyState sticker="cry">確定要刪除「{what}」嗎？刪掉就找不回來了。</EmptyState>
+          <div className="row end">
+            <button type="button" className="btn" onClick={() => setAsking(false)}>
+              先不要
+            </button>
+            <button type="button" className="btn danger" disabled={busy} onClick={confirm}>
+              刪除
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function StarRating({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <div className="stars" role="group" aria-label="評分">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          type="button"
+          key={n}
+          className={value != null && n <= value ? 'on' : ''}
+          aria-label={`${n} 顆星`}
+          aria-pressed={value === n}
+          onClick={() => onChange(value === n ? null : n)}
+        >
+          ★
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ProviderSelect({ value, onChange }: { value: Provider; onChange: (p: Provider) => void }) {
+  return (
+    <Field label="用哪個地圖開啟">
+      <select value={value} onChange={(e) => onChange(e.target.value as Provider)}>
+        {(Object.keys(PROVIDER_LABEL) as Provider[]).map((p) => (
+          <option key={p} value={p}>
+            {PROVIDER_LABEL[p]}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+export function MapLink({ provider, name, pos }: { provider: Provider; name: string; pos?: LatLng | null }) {
+  return (
+    <a className="btn small" href={mapUrl(provider, name, pos)} target="_blank" rel="noopener">
+      用{PROVIDER_LABEL[provider]}開啟
+    </a>
+  );
+}
