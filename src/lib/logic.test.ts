@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAINBOW, averageRate, averageRating, groupOverlaps, rainbowColors, rainbowCount, splitTrips, tripDays } from './logic';
+import { RAINBOW, averageRate, averageRating, groupOverlaps, placesOn, rainbowColors, rainbowCount, splitTrips, tripDays } from './logic';
 import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
 
 const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
@@ -22,6 +22,13 @@ it('今天結束的旅行仍在規劃中，兩排各自排序', () => {
   const { planning, done } = splitTrips(trips, '2026-06-01');
   expect(planning.map((t) => t.id)).toEqual(['today', 'far']);
   expect(done.map((t) => t.id)).toEqual(['recent', 'old']);
+});
+
+it('換城市那天同時列出兩個地點', () => {
+  const place = (name: string, from: string, to: string) => ({ name, from, to, lat: null, lng: null });
+  const places = [place('東京', '2026-01-01', '2026-01-03'), place('大阪', '2026-01-03', '2026-01-05')];
+  const names = (day: string) => placesOn(places, day).map((p) => p.name).join();
+  expect(['2026-01-02', '2026-01-03', '2026-01-04'].map(names)).toEqual(['東京', '東京,大阪', '大阪']);
 });
 
 it('旅行天數跨月', () => {

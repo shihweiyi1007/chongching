@@ -36,10 +36,11 @@ interface Props {
   value: LatLng | null;
   center: LatLng | null;
   chinaCoords: boolean; // 貼上的座標預設是否為中國地圖座標（GCJ-02）
+  searchOnOpen?: boolean; // 打開時還沒有位置就直接用名稱找
   onChange: (pos: LatLng | null) => void;
 }
 
-export function PlacePicker({ query, value, center, chinaCoords, onChange }: Props) {
+export function PlacePicker({ query, value, center, chinaCoords, searchOnOpen, onChange }: Props) {
   const [results, setResults] = useState<Candidate[]>([]);
   const [message, setMessage] = useState('');
   const [pasted, setPasted] = useState('');
@@ -50,17 +51,22 @@ export function PlacePicker({ query, value, center, chinaCoords, onChange }: Pro
     setMessage('搜尋中…');
     setResults([]);
     try {
-      const found = await searchPlace(query);
+      const found = await searchPlace(query, center);
       setResults(found);
-      setMessage(found.length ? '' : '找不到，換個名稱，或貼上座標、直接點地圖。');
+      if (found.length) onChange(found[0].pos);
+      setMessage(found.length ? '' : '找不到這個名稱。一次只填一個地名試試，或直接點地圖上的位置。');
     } catch (e) {
       setMessage((e as Error).message);
     }
   };
 
+  useEffect(() => {
+    if (searchOnOpen && !value && query.trim()) search();
+  }, []);
+
   const applyPasted = () => {
     const pos = parseLatLng(pasted);
-    if (!pos) return setMessage('座標格式看不懂，請貼成「29.557, 106.577」。');
+    if (!pos) return setMessage('座標格式看不懂，要填「緯度, 經度」兩個數字。');
     setMessage('');
     onChange(gcj ? gcjToWgs(...pos) : pos);
   };
@@ -79,23 +85,6 @@ export function PlacePicker({ query, value, center, chinaCoords, onChange }: Pro
         )}
       </div>
       {message && <p className="hint">{message}</p>}
-      {results.length > 0 && (
-        <ul className="candidates">
-          {results.map((r) => (
-            <li key={r.label}>
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(r.pos);
-                  setResults([]);
-                }}
-              >
-                {r.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {/* 縮放動畫途中關掉視窗會讓 Leaflet 出錯，所以不用動畫 */}
       <MapContainer className="picker-map" zoomAnimation={false} center={value ?? center ?? [25.04, 121.56]} zoom={value ? 15 : 11}>
         <OsmTiles />
@@ -103,21 +92,33 @@ export function PlacePicker({ query, value, center, chinaCoords, onChange }: Pro
         <ClickToPick value={value} onPick={onChange} />
         {value && <CircleMarker center={value} radius={9} pathOptions={{ color: '#3b2f2a', fillColor: '#ff9a9a', fillOpacity: 1 }} />}
       </MapContainer>
-      <div className="row">
-        <input
-          aria-label="貼上座標"
-          placeholder="或貼上座標 29.557, 106.577"
-          value={pasted}
-          onChange={(e) => setPasted(e.target.value)}
-        />
-        <button type="button" className="btn small" disabled={!pasted.trim()} onClick={applyPasted}>
-          套用
-        </button>
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={gcj} onChange={(e) => setGcj(e.target.checked)} />
-        這是從高德或中國境內 Google 地圖複製的座標
-      </label>
+      {results.length > 1 && (
+        <>
+          <p className="hint">位置不對嗎？換一個：</p>
+          <ul className="candidates">
+            {results.map((r) => (
+              <li key={r.label}>
+                <button type="button" aria-pressed={value?.join() === r.pos.join()} onClick={() => onChange(r.pos)}>
+                  {r.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <details>
+        <summary>找不到？手動輸入座標</summary>
+        <div className="row">
+          <input aria-label="貼上座標" placeholder="緯度, 經度" value={pasted} onChange={(e) => setPasted(e.target.value)} />
+          <button type="button" className="btn small" disabled={!pasted.trim()} onClick={applyPasted}>
+            套用
+          </button>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={gcj} onChange={(e) => setGcj(e.target.checked)} />
+          這是從高德或中國境內 Google 地圖複製的座標
+        </label>
+      </details>
     </fieldset>
   );
 }

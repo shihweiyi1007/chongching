@@ -5,6 +5,7 @@ import { MapContainer, Marker, Polyline, Popup, useMap } from 'react-leaflet';
 import { Doodle } from '../../components/Doodle';
 import { KeepSized, OsmTiles } from '../../components/PlacePicker';
 import { EmptyState, Sticker } from '../../components/ui';
+import type { TripPlace } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
 import { getWeather } from '../../lib/weather';
 
@@ -54,7 +55,7 @@ export function DayMap({ stops, center }: { stops: Stop[]; center: LatLng | null
 
 const orDash = (v: number | null, unit = '') => (v == null ? '沒有資料' : `${Math.round(v)}${unit}`);
 
-export function WeatherCard({ pos, date }: { pos: LatLng | null; date: string }) {
+function WeatherCard({ name, pos, date }: { name: string; pos: LatLng | null; date: string }) {
   const { data, error, isPending } = useQuery({
     queryKey: ['weather', pos, date],
     queryFn: () => getWeather(pos!, date),
@@ -63,7 +64,7 @@ export function WeatherCard({ pos, date }: { pos: LatLng | null; date: string })
   });
 
   let body;
-  if (!pos) body = <p>設定旅行地點的地圖位置後，就能看到天氣。</p>;
+  if (!pos) body = <p>找不到這個地點的位置，到「編輯」裡用地圖設定位置就能看到天氣。</p>;
   else if (isPending) body = <p>查天氣中…</p>;
   else if (error) body = <p>{error.message}</p>;
   else if (!data) body = <p>還沒有預報，出發前 16 天內再回來看。</p>;
@@ -94,9 +95,29 @@ export function WeatherCard({ pos, date }: { pos: LatLng | null; date: string })
     );
   }
   return (
-    <section className="card weather" aria-label="當日天氣">
+    <section className="card weather" aria-label={`${name}天氣`}>
       <Sticker name="sunny" size={72} />
-      {body}
+      <div>
+        <h3>{name}</h3>
+        {body}
+      </div>
     </section>
+  );
+}
+
+/** 當天有多個地點時，左右滑動看各地天氣。 */
+export function WeatherStrip({ places, fallback, date }: { places: TripPlace[]; fallback: LatLng | null; date: string }) {
+  const many = places.length > 1;
+  return (
+    <div className={`weather-strip${many ? ' many' : ''}`} tabIndex={many ? 0 : undefined} role="group" aria-label="當日天氣">
+      {places.map((p) => (
+        <WeatherCard
+          key={`${p.name}${p.from}`}
+          name={p.name}
+          pos={p.lat != null && p.lng != null ? [p.lat, p.lng] : many ? null : fallback}
+          date={date}
+        />
+      ))}
+    </div>
   );
 }

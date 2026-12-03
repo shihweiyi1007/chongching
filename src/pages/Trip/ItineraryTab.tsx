@@ -2,9 +2,9 @@ import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating } from '../../components/ui';
 import { useRemove, useRows, useSave, type Item, type Trip } from '../../lib/api';
-import { groupOverlaps, toMinutes, tripDays } from '../../lib/logic';
+import { groupOverlaps, placesOn, toMinutes, tripDays, tripPlaces } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
-import { DayMap, WeatherCard, type Stop } from './DayOverview';
+import { DayMap, WeatherStrip, type Stop } from './DayOverview';
 import ItemForm from './ItemForm';
 
 const posOf = (p: { lat: number | null; lng: number | null }): LatLng | null =>
@@ -84,7 +84,8 @@ export default function ItineraryTab({ trip }: { trip: Trip }) {
     const pos = posOf(i);
     return pos ? [{ id: i.id, name: i.place_name, pos }] : [];
   });
-  const home = posOf(trip);
+  const here = placesOn(tripPlaces(trip), day);
+  const home = here.map(posOf).find(Boolean) ?? null;
   const open = (target: Item | 'new') => {
     setFocusId(null);
     setEditing(target);
@@ -94,7 +95,7 @@ export default function ItineraryTab({ trip }: { trip: Trip }) {
     <>
       <div className="overview">
         <DayMap stops={stops} center={home} />
-        <WeatherCard pos={stops[0]?.pos ?? home} date={day} />
+        <WeatherStrip key={day} places={here} fallback={stops[0]?.pos ?? null} date={day} />
       </div>
 
       <div className="day-tabs" role="group" aria-label="選擇日期">

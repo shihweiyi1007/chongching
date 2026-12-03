@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
+import type { TripPlace } from './logic';
 import type { Provider } from './maps';
 
 export const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
@@ -10,7 +11,8 @@ const BUCKET = 'shopping-images';
 export interface Trip {
   id: string;
   name: string;
-  location: string;
+  location: string; // 所有地點名稱合在一起，給畫面顯示用
+  places: TripPlace[];
   lat: number | null;
   lng: number | null;
   currency: string;

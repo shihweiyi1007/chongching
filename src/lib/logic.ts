@@ -32,6 +32,33 @@ export function tripDays(start: string, end: string): string[] {
   return days;
 }
 
+export interface TripPlace {
+  name: string;
+  lat: number | null;
+  lng: number | null;
+  from: string;
+  to: string;
+}
+
+interface Located extends Omit<Dated, 'id'> {
+  location: string;
+  lat: number | null;
+  lng: number | null;
+  places: TripPlace[];
+}
+
+/** 多地點功能之前建立的旅行沒有 places，用原本的單一地點代替。 */
+export function tripPlaces(t: Located): TripPlace[] {
+  if (t.places?.length) return t.places;
+  return [{ name: t.location, lat: t.lat, lng: t.lng, from: t.start_date, to: t.end_date }];
+}
+
+/** 當天所在的地點；那天沒有安排地點時列出全部。 */
+export function placesOn(places: TripPlace[], day: string): TripPlace[] {
+  const here = places.filter((p) => p.from <= day && day <= p.to);
+  return here.length ? here : places;
+}
+
 export function toMinutes(time: string): number {
   const [h, m] = time.split(':').map(Number);
   return h * 60 + m;

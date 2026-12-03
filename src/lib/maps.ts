@@ -74,10 +74,11 @@ export interface Candidate {
   pos: LatLng;
 }
 
-/** OpenStreetMap 地名搜尋。公用服務，只在使用者按下搜尋時呼叫。 */
-export async function searchPlace(query: string): Promise<Candidate[]> {
+/** OpenStreetMap 地名搜尋，有給 near 時優先找那附近的。公用服務，只在使用者操作時呼叫。 */
+export async function searchPlace(query: string, near?: LatLng | null): Promise<Candidate[]> {
+  const box = near ? `&viewbox=${near[1] - 1},${near[0] + 1},${near[1] + 1},${near[0] - 1}` : '';
   const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW&q=${encodeURIComponent(query)}`,
+    `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW${box}&q=${encodeURIComponent(query)}`,
   );
   if (!res.ok) throw new Error(`地點搜尋失敗（${res.status}）`);
   const rows: { display_name: string; lat: string; lon: string }[] = await res.json();

@@ -72,7 +72,7 @@ function Declaration({ onClose }: { onClose: () => void }) {
 export default function HomePage() {
   const { data: trips, error } = useTrips();
   const remove = useRemove('trips');
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<TripWithStats | 'new' | null>(null);
   const [declaring, setDeclaring] = useState(false);
 
   if (error) return <LoadError error={error} />;
@@ -92,7 +92,12 @@ export default function HomePage() {
         <p>{range(trip)}</p>
         {finished ? <DoneStats trip={trip} /> : <strong>{countdown(trip, today)}</strong>}
       </Link>
-      <DeleteButton what={trip.name} onConfirm={() => remove.mutateAsync(trip.id)} />
+      <div className="row">
+        <button type="button" className="btn-text" onClick={() => setEditing(trip)}>
+          編輯
+        </button>
+        <DeleteButton what={trip.name} onConfirm={() => remove.mutateAsync(trip.id)} />
+      </div>
     </li>
   );
 
@@ -115,7 +120,7 @@ export default function HomePage() {
             <h3>
               <Sticker name="backpack" size={44} /> 正在規劃
             </h3>
-            <button className="btn primary small" onClick={() => setAdding(true)}>
+            <button className="btn primary small" onClick={() => setEditing('new')}>
               ＋ 新增旅行
             </button>
           </header>
@@ -139,7 +144,7 @@ export default function HomePage() {
         </section>
       </div>
 
-      {adding && <TripForm onClose={() => setAdding(false)} />}
+      {editing && <TripForm trip={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       {declaring && <Declaration onClose={() => setDeclaring(false)} />}
     </main>
   );
