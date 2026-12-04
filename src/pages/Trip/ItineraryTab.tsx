@@ -51,15 +51,10 @@ function ItemCard({ item, lodgings, places, focused, onEdit }: CardProps) {
   return (
     <article ref={ref} className={`card item${focused ? ' flash' : ''}`} style={{ backgroundColor: kind.tint }}>
       <button type="button" className="item-main" aria-label={`編輯 ${titleOf(item)}`} onClick={() => onEdit(item)}>
+        <Sticker name={kind.sticker} size={56} />
         <time>{item.start_time.slice(0, 5)}</time>
-        <span className="item-title">
-          <Sticker name={kind.sticker} size={48} />
-          <span>
-            <small>{kind.label}</small>
-            <h3>{titleOf(item)}</h3>
-            {item.nickname && <small>{item.place_name}</small>}
-          </span>
-        </span>
+        <h3>{titleOf(item)}</h3>
+        {item.nickname && <p className="hint">{item.place_name}</p>}
         {item.stay_minutes > 0 && <p className="hint">預計停留 {stayText(item.stay_minutes)}</p>}
         {item.description && <p>{item.description}</p>}
         {item.tip && <p className="tip">Tip：{item.tip}</p>}
