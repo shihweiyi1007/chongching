@@ -54,7 +54,16 @@ const style: StyleSpecification = {
 
 export function addBaseMap(map: L.Map): L.Layer {
   try {
-    return L.maplibreGL({ style, localIdeographFontFamily: "Huninn, 'PingFang TC', 'Noto Sans TC', sans-serif" }).addTo(map);
+    const layer = L.maplibreGL({ style, localIdeographFontFamily: "Huninn, 'PingFang TC', 'Noto Sans TC', sans-serif" });
+    // 套件原本會延到下一個畫面才調整尺寸，那時地圖可能已經關掉而出錯，所以改成立刻調整
+    Object.assign(layer, {
+      _resize(this: any) {
+        this._resizeContainer();
+        this._glMap.resize();
+        this._update();
+      },
+    });
+    return layer.addTo(map);
   } catch {
     // 裝置不支援 WebGL 時，退回一般的圖片底圖
     return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
