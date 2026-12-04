@@ -6,7 +6,8 @@ import { PROVIDER_LABEL, mapUrl, type LatLng, type Provider } from '../lib/maps'
 export type StickerName =
   | 'cheer' | 'dance' | 'wave' | 'hug' | 'heart' | 'sleep'
   | 'alert' | 'cry' | 'sulk' | 'walk' | 'run' | 'sunny'
-  | 'write' | 'gift' | 'bed' | 'puzzled' | 'thumbs' | 'backpack';
+  | 'write' | 'gift' | 'bed' | 'puzzled' | 'thumbs' | 'backpack'
+  | 'waiter' | 'dash' | 'bench';
 
 /** 60px 以上用動圖，小圖示和開了「減少動態效果」的裝置用靜態圖。 */
 export function Sticker({ name, size = 96 }: { name: StickerName; size?: number }) {

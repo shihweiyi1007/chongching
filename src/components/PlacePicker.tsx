@@ -1,16 +1,25 @@
+import type { Layer } from 'leaflet';
 import { useEffect, useState } from 'react';
-import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { CircleMarker, MapContainer, useMap, useMapEvents } from 'react-leaflet';
 import { expandMapLink } from '../lib/api';
 import { hasLink, readMapLink } from '../lib/maplink';
 import { searchPlace, type Candidate, type LatLng, type Provider } from '../lib/maps';
 
-export function OsmTiles() {
-  return (
-    <TileLayer
-      url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    />
-  );
+/** 底圖程式比較大，需要時才下載。 */
+export function BaseMap() {
+  const map = useMap();
+  useEffect(() => {
+    let gone = false;
+    let layer: Layer | undefined;
+    import('../lib/basemap').then(({ addBaseMap }) => {
+      if (!gone) layer = addBaseMap(map);
+    });
+    return () => {
+      gone = true;
+      layer?.remove();
+    };
+  }, [map]);
+  return null;
 }
 
 /** 地圖放在彈窗或會改變大小的版面時，容器尺寸變了要通知 Leaflet。 */
@@ -39,10 +48,11 @@ interface Props {
   center: LatLng | null;
   onName: (name: string) => void;
   onProvider?: (provider: Provider) => void; // 貼上連結時，帶回是哪一家地圖
+  onAddress?: (address: string) => void; // 連結裡附的地址
   onChange: (pos: LatLng | null) => void;
 }
 
-export function PlacePicker({ name, value, center, onName, onProvider, onChange }: Props) {
+export function PlacePicker({ name, value, center, onName, onProvider, onAddress, onChange }: Props) {
   const [results, setResults] = useState<Candidate[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -75,6 +85,7 @@ export function PlacePicker({ name, value, center, onName, onProvider, onChange 
       if (!link) return '這不是認得的地圖連結，可以貼 Google、高德或 Naver 的。';
       onProvider?.(link.provider);
       if (link.name) onName(link.name);
+      if (link.address && link.address !== link.name) onAddress?.(link.address);
       if (link.pos) onChange(link.pos);
       if (link.rough) return '連結只有大概的位置，請在地圖上點一下正確的地方。';
       if (link.pos) return '';
@@ -116,7 +127,7 @@ export function PlacePicker({ name, value, center, onName, onProvider, onChange 
       </p>
       {/* 縮放動畫途中關掉視窗會讓 Leaflet 出錯，所以不用動畫 */}
       <MapContainer className="picker-map" zoomAnimation={false} center={value ?? center ?? [25.04, 121.56]} zoom={value ? 15 : 11}>
-        <OsmTiles />
+        <BaseMap />
         <KeepSized />
         <ClickToPick value={value} onPick={onChange} />
         {value && <CircleMarker center={value} radius={9} pathOptions={{ color: '#3b2f2a', fillColor: '#ff9a9a', fillOpacity: 1 }} />}

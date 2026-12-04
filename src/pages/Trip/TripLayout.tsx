@@ -14,7 +14,7 @@ const TABS = [
   { key: 'itinerary', label: '行程', icon: <Doodle name="map" />, Page: ItineraryTab },
   { key: 'ledger', label: '帳本', icon: <Doodle name="coin" />, Page: LedgerTab },
   { key: 'shopping', label: 'Shopping', icon: <Doodle name="bag" />, Page: ShoppingTab },
-  { key: 'notice', label: '注意!!', icon: <Sticker name="alert" size={34} />, Page: NoticeTab },
+  { key: 'notice', label: '旅遊小幫手！', icon: <Sticker name="alert" size={34} />, Page: NoticeTab },
 ];
 
 export default function TripLayout() {

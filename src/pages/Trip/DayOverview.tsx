@@ -3,7 +3,7 @@ import { divIcon } from 'leaflet';
 import { useEffect } from 'react';
 import { MapContainer, Marker, Polyline, Popup, useMap } from 'react-leaflet';
 import { Doodle } from '../../components/Doodle';
-import { KeepSized, OsmTiles } from '../../components/PlacePicker';
+import { KeepSized, BaseMap } from '../../components/PlacePicker';
 import { EmptyState, Sticker } from '../../components/ui';
 import type { TripPlace } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
@@ -34,11 +34,14 @@ export function DayMap({ stops, center }: { stops: Stop[]; center: LatLng | null
     );
   }
   const points = stops.map((s) => s.pos);
+  // 出發那天的台灣機場離旅行地點太遠，不放進預設畫面，免得地圖縮到看不清楚
+  const near = points.filter(([lat, lng]) => !center || Math.hypot(lat - center[0], lng - center[1]) < 3);
+  const shown = [near, points].find((p) => p.length) ?? [start];
   return (
     <MapContainer className="card day-map" center={start} zoom={12} scrollWheelZoom={false} zoomAnimation={false}>
-      <OsmTiles />
+      <BaseMap />
       <KeepSized />
-      <FitStops points={points.length ? points : [start]} />
+      <FitStops points={shown} />
       <Polyline positions={points} pathOptions={{ color: '#3b2f2a', weight: 3, dashArray: '6 8' }} />
       {stops.map((s, i) => (
         <Marker

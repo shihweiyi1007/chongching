@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { PlacePicker } from '../../components/PlacePicker';
-import { DaySelect, Field, Modal, ProviderSelect, StarRating } from '../../components/ui';
-import { useSave, type Item } from '../../lib/api';
-import { searchPlace, type LatLng, type Provider } from '../../lib/maps';
+import { DaySelect, Field, Modal, ProviderSelect, StarRating, Sticker } from '../../components/ui';
+import { useRows, useSave, type Item, type ItemCategory, type Lodging } from '../../lib/api';
+import { flightEnds } from '../../lib/logic';
+import { locate, type LatLng, type Provider } from '../../lib/maps';
+import { ITEM_CATEGORIES } from './categories';
 
 interface Props {
   item?: Item;
@@ -17,6 +19,11 @@ interface Props {
 
 export default function ItemForm({ item, tripId, days, day: initialDay, time: initialTime, center, onClose, onSaved }: Props) {
   const save = useSave('itinerary_items');
+  const lodgings = useRows('lodgings', tripId).data ?? [];
+  const flights = useRows('flights', tripId).data ?? [];
+  const [category, setCategory] = useState<ItemCategory>(item?.category ?? 'sight');
+  const [lodgingId, setLodgingId] = useState(item?.lodging_id ?? null);
+  const [nickname, setNickname] = useState(item?.nickname ?? '');
   const [day, setDay] = useState(initialDay);
   const [time, setTime] = useState(item?.start_time.slice(0, 5) ?? initialTime);
   const [name, setName] = useState(item?.place_name ?? '');
@@ -31,23 +38,33 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
 
   const rename = (value: string) => {
     setName(value);
+    setLodgingId(null); // 自己改過就不再跟著登記的住宿
     setPos(null); // 舊座標屬於舊地名
     setAutoLocate(true);
   };
   const pick = (value: LatLng | null) => {
     setPos(value);
+    setLodgingId(null);
     setAutoLocate(false);
+  };
+  const useLodging = (l: Lodging) => {
+    setName(l.name);
+    setNickname(l.nickname);
+    setProvider(l.map_provider);
+    setPos(l.lat != null && l.lng != null ? [l.lat, l.lng] : null);
+    setAutoLocate(l.lat == null);
+    setLodgingId(l.id);
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    // 只找旅行地點附近，免得「午餐」這種名稱配對到世界另一邊
-    const found = autoLocate && center ? (await searchPlace(name, center, 1).catch(() => []))[0]?.pos : undefined;
+    // 出發的機場不在旅行地點附近，所以機場不限範圍
+    const found = autoLocate && (center || category === 'airport') ? await locate([name], category === 'airport' ? null : center) : null;
     const at = found ?? pos;
     save.mutate(
       {
-        id: item?.id, trip_id: tripId, day_date: day, start_time: time, place_name: name, map_provider: provider,
+        id: item?.id, trip_id: tripId, day_date: day, start_time: time, category, lodging_id: lodgingId, nickname, place_name: name, map_provider: provider,
         lat: at?.[0] ?? null, lng: at?.[1] ?? null, stay_minutes: Number(stay), description, tip, rating,
       },
       {
@@ -63,7 +80,57 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
   return (
     <Modal title={item ? '編輯行程' : '新增行程'} onClose={onClose}>
       <form onSubmit={submit}>
+        <div className="chips" role="group" aria-label="類別">
+          {(Object.keys(ITEM_CATEGORIES) as ItemCategory[]).map((key) => (
+            <button type="button" key={key} aria-pressed={key === category} onClick={() => setCategory(key)}>
+              <Sticker name={ITEM_CATEGORIES[key].sticker} size={40} />
+              {ITEM_CATEGORIES[key].label}
+            </button>
+          ))}
+        </div>
+        {category === 'lodging' && lodgings.length > 0 && (
+          <div className="field">
+            <span>選已登記的住宿，或在下面自己輸入</span>
+            <div className="saved" role="group" aria-label="已登記的住宿">
+              {lodgings.map((l) => (
+                <button type="button" key={l.id} aria-pressed={l.id === lodgingId} onClick={() => useLodging(l)}>
+                  {l.nickname || l.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {category === 'airport' && flights.some((f) => flightEnds(f).length) && (
+          <div className="field">
+            <span>選已登記的航班，或在下面自己輸入</span>
+            <div className="saved" role="group" aria-label="已登記的航班">
+              {flights.flatMap(flightEnds).map((end) => (
+                <button
+                  type="button"
+                  key={end.key}
+                  onClick={() => {
+                    rename(end.airport);
+                    if (days.includes(end.day)) setDay(end.day);
+                    if (end.time) setTime(end.time);
+                  }}
+                >
+                  {end.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <PlacePicker name={name} value={pos} center={center} onName={rename} onProvider={setProvider} onChange={pick} />
+        <Field label="暱稱（選填，會顯示在地點名稱上面）">
+          <input
+            placeholder="例如：大阪的家"
+            value={nickname}
+            onChange={(e) => {
+              setNickname(e.target.value);
+              setLodgingId(null);
+            }}
+          />
+        </Field>
         <Field label="日期">
           <DaySelect days={days} value={day} onChange={setDay} />
         </Field>

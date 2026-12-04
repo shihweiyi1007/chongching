@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
+import type { FlightInfo } from './flights';
 import type { TripPlace } from './logic';
 import type { Provider } from './maps';
 
@@ -18,13 +19,19 @@ export interface Trip {
   currency: string;
   start_date: string;
   end_date: string;
+  day_titles: Record<string, string>; // 日期 → 當天的小標題
 }
+
+export type ItemCategory = 'sight' | 'food' | 'lodging' | 'airport' | 'transport' | 'shopping' | 'other';
 
 export interface Item {
   id: string;
   trip_id: string;
   day_date: string;
   start_time: string;
+  category: ItemCategory;
+  lodging_id: string | null; // 有值時，名稱和位置以登記的住宿為準
+  nickname: string;
   place_name: string;
   map_provider: Provider;
   lat: number | null;
@@ -35,7 +42,7 @@ export interface Item {
   rating: number | null;
 }
 
-export type ExpenseCategory = 'food' | 'shopping' | 'transport' | 'other';
+export type ExpenseCategory = 'food' | 'shopping' | 'transport' | 'lodging' | 'flight' | 'other';
 
 export interface Expense {
   id: string;
@@ -47,6 +54,9 @@ export interface Expense {
   rate_to_twd: number;
   amount_twd: number;
   category: ExpenseCategory;
+  lodging_id: string | null;
+  flight_id: string | null;
+  rate_on: string | null; // 哪一天查的匯率
 }
 
 export interface ShoppingCategory {
@@ -68,11 +78,18 @@ export interface ShoppingItem {
 export interface Lodging {
   id: string;
   trip_id: string;
+  nickname: string;
   name: string;
   address: string;
   phone: string;
+  lat: number | null;
+  lng: number | null;
   map_provider: Provider;
 }
+
+/** 拿去地圖 App 搜尋的文字，不含自取的暱稱。 */
+export const lodgingMapName = (l: Lodging) =>
+  l.map_provider === 'google' ? `${l.name} ${l.address}`.trim() : l.address || l.name;
 
 export interface Flight {
   id: string;
@@ -80,8 +97,10 @@ export interface Flight {
   direction: 'outbound' | 'return';
   flight_no: string;
   flight_date: string | null;
-  flight_time: string | null;
+  flight_time: string | null; // 起飛
   airport: string;
+  arrive_time: string | null;
+  arrive_airport: string;
   map_provider: Provider;
 }
 
@@ -200,6 +219,13 @@ export async function expandMapLink(link: string): Promise<string[]> {
     if (!error) return data as string[]; // 高德偶爾會連線逾時，重試通常就好
   }
   throw new Error('讀不到這個短網址，晚點再試，或直接輸入地名。');
+}
+
+/** 用航班編號和起飛日期查機場與時間（見 supabase/upgrade-2.sql）。 */
+export async function lookupFlight(flight: string, date: string): Promise<FlightInfo[]> {
+  const { data, error } = await supabase.rpc('lookup_flight', { flight, on_date: date });
+  if (error) throw error;
+  return data as FlightInfo[];
 }
 
 export function useSetting(key: string) {

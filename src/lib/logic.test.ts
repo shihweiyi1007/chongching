@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAINBOW, areaName, averageRate, averageRating, groupOverlaps, nextStart, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
+import { RAINBOW, areaName, averageRate, averageRating, flightEnds, groupOverlaps, nextStart, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
 import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
 
 const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
@@ -56,6 +56,12 @@ it('新行程接在最後一個行程之後', () => {
   expect(nextStart([])).toBe('09:00');
   expect(nextStart([{ start_time: '11:00:00', stay_minutes: 90 }, { start_time: '09:00:00', stay_minutes: 30 }])).toBe('12:30');
   expect(nextStart([{ start_time: '23:00:00', stay_minutes: 120 }])).toBe('23:30');
+});
+
+it('紅眼航班的降落日是隔天', () => {
+  const flight = { id: 'f', flight_no: 'BR1', flight_date: '2026-12-31', flight_time: '23:50', airport: '桃園', arrive_time: '03:20', arrive_airport: '關西' };
+  expect(flightEnds(flight).map((e) => e.day)).toEqual(['2026-12-31', '2027-01-01']);
+  expect(flightEnds({ ...flight, arrive_time: '23:55', airport: '' }).map((e) => e.day)).toEqual(['2026-12-31']);
 });
 
 it('旅行天數跨月', () => {

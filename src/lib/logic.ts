@@ -81,6 +81,31 @@ export function areaName(places: TripPlace[], pos: [number, number] | null): str
   return [...places].sort((a, b) => distance(a) - distance(b))[0].name;
 }
 
+interface FlightTimes {
+  id: string;
+  flight_no: string;
+  flight_date: string | null;
+  flight_time: string | null;
+  airport: string;
+  arrive_time: string | null;
+  arrive_airport: string;
+}
+
+/** 降落時間比起飛早，就是隔天才到。 */
+export const landsNextDay = (f: FlightTimes) => Boolean(f.flight_time && f.arrive_time && f.arrive_time < f.flight_time);
+
+/** 航班的起飛與降落機場，給新增行程時挑選。 */
+export function flightEnds(f: FlightTimes) {
+  const day = f.flight_date ?? '';
+  const landing = day && landsNextDay(f) ? new Date(Date.parse(day) + 864e5).toISOString().slice(0, 10) : day;
+  return [
+    { key: `${f.id}-up`, what: '起飛', airport: f.airport, day, time: f.flight_time?.slice(0, 5) },
+    { key: `${f.id}-down`, what: '降落', airport: f.arrive_airport, day: landing, time: f.arrive_time?.slice(0, 5) },
+  ]
+    .filter((end) => end.airport)
+    .map((end) => ({ ...end, label: `${f.flight_no} ${end.what}・${end.airport}` }));
+}
+
 export function toMinutes(time: string): number {
   const [h, m] = time.split(':').map(Number);
   return h * 60 + m;

@@ -84,6 +84,15 @@ export interface Candidate {
   pos: LatLng;
 }
 
+/** 依序用這些文字找位置，有 center 時只找旅行地點附近，免得「午餐」這種名稱配對到世界另一邊。 */
+export async function locate(queries: string[], center: LatLng | null): Promise<LatLng | null> {
+  for (const query of queries) {
+    const found = query && (await searchPlace(query, center, center ? 1 : undefined).catch(() => []))[0];
+    if (found) return found.pos;
+  }
+  return null;
+}
+
 /** OpenStreetMap 地名搜尋，有給 near 時優先找那附近的；再給 within（度）就只找這個範圍內。公用服務，只在使用者操作時呼叫。 */
 export async function searchPlace(query: string, near?: LatLng | null, within?: number): Promise<Candidate[]> {
   const r = within ?? 1;

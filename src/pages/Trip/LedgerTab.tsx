@@ -1,18 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { CostFields, priceInTwd, type Cost } from '../../components/CostFields';
 import { Doodle, type DoodleName } from '../../components/Doodle';
 import { DaySelect, DeleteButton, EmptyState, Field, LoadError, Loading, Modal, Sticker } from '../../components/ui';
 import { useRemove, useRows, useSave, type Expense, type ExpenseCategory, type Trip } from '../../lib/api';
 import { getRate } from '../../lib/fx';
 import { totalTwd, tripDays } from '../../lib/logic';
-import { CurrencySelect } from '../Home/TripForm';
 
 const CATEGORIES: { key: ExpenseCategory; label: string; icon: DoodleName; color: string }[] = [
   { key: 'food', label: '吃飯', icon: 'bowl', color: '#2a78d6' },
   { key: 'shopping', label: 'Shopping', icon: 'bag', color: '#eb6834' },
   { key: 'transport', label: '交通', icon: 'bus', color: '#1baf7a' },
+  { key: 'lodging', label: '住宿', icon: 'house', color: '#e87ba4' },
+  { key: 'flight', label: '機票', icon: 'plane', color: '#4a3aa7' },
   { key: 'other', label: '其他', icon: 'paw', color: '#eda100' },
 ];
 
@@ -37,9 +39,10 @@ function RateBanner({ currency, days }: { currency: string; days: string[] }) {
   );
 }
 
-function SpendPie({ expenses }: { expenses: Expense[] }) {
+function SpendPie({ expenses, start }: { expenses: Expense[]; start: string }) {
   const total = totalTwd(expenses);
   if (!total) return null;
+  const before = totalTwd(expenses.filter((e) => e.spend_date < start));
   const slices = CATEGORIES.map((c) => ({ ...c, value: totalTwd(expenses.filter((e) => e.category === c.key)) }));
   return (
     <section className="card spend">
@@ -85,16 +88,22 @@ function SpendPie({ expenses }: { expenses: Expense[] }) {
           ))}
         </tbody>
       </table>
+      <p className="hint">
+        出發前 {twd(before)}・出發後 {twd(total - before)}
+      </p>
     </section>
   );
 }
 
 function ExpenseForm({ expense, trip, days, onClose }: { expense?: Expense; trip: Trip; days: string[]; onClose: () => void }) {
   const save = useSave('expenses');
-  const [day, setDay] = useState(expense && days.includes(expense.spend_date) ? expense.spend_date : defaultDay(days));
+  const today = dayjs().format('YYYY-MM-DD');
+  const [cost, setCost] = useState<Cost>({
+    amount: expense ? String(expense.amount) : '',
+    currency: expense?.currency ?? trip.currency,
+    day: expense?.spend_date ?? (today < trip.start_date ? today : defaultDay(days)),
+  });
   const [name, setName] = useState(expense?.name ?? '');
-  const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
-  const [currency, setCurrency] = useState(expense?.currency ?? trip.currency);
   const [category, setCategory] = useState<ExpenseCategory>(expense?.category ?? 'food');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -104,13 +113,7 @@ function ExpenseForm({ expense, trip, days, onClose }: { expense?: Expense; trip
     setBusy(true);
     setMessage('');
     try {
-      // 日期和幣別沒變就沿用原本的匯率，舊帳不會因為重新查詢而變動
-      const sameRate = expense && expense.spend_date === day && expense.currency === currency;
-      const rate = sameRate ? expense.rate_to_twd : (await getRate(currency, day)).rate;
-      await save.mutateAsync({
-        id: expense?.id, trip_id: trip.id, spend_date: day, name, currency, category,
-        amount: Number(amount), rate_to_twd: rate, amount_twd: Number(amount) * rate,
-      });
+      await save.mutateAsync({ id: expense?.id, trip_id: trip.id, name, category, ...(await priceInTwd(cost, expense)) });
       onClose();
     } catch (err) {
       setMessage((err as Error).message);
@@ -130,20 +133,10 @@ function ExpenseForm({ expense, trip, days, onClose }: { expense?: Expense; trip
             </button>
           ))}
         </div>
-        <Field label="日期">
-          <DaySelect days={days} value={day} onChange={setDay} />
-        </Field>
         <Field label="名稱">
           <input required value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <div className="row">
-          <Field label="金額">
-            <input required type="number" inputMode="decimal" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </Field>
-          <Field label="幣別">
-            <CurrencySelect value={currency} onChange={setCurrency} />
-          </Field>
-        </div>
+        <CostFields required trip={trip} cost={cost} onChange={setCost} />
         {message && <p className="hint">{message}</p>}
         <button className="btn primary" disabled={busy}>
           儲存
@@ -153,11 +146,27 @@ function ExpenseForm({ expense, trip, days, onClose }: { expense?: Expense; trip
   );
 }
 
+/** 當初還沒到付款日、用暫時匯率算的花費，換成現在（或付款日當天）的匯率。 */
+function useFreshRates(expenses: Expense[] | undefined) {
+  const save = useSave('expenses');
+  useEffect(() => {
+    const today = dayjs().format('YYYY-MM-DD');
+    for (const e of expenses ?? []) {
+      const due = e.spend_date < today ? e.spend_date : today;
+      if (e.currency === 'TWD' || !e.rate_on || e.rate_on >= due) continue;
+      getRate(e.currency, e.spend_date)
+        .then(({ rate }) => save.mutate({ id: e.id, rate_to_twd: rate, amount_twd: e.amount * rate, rate_on: today }))
+        .catch(() => {}); // 查不到就下次打開帳本再更新
+    }
+  }, [expenses]);
+}
+
 export default function LedgerTab({ trip }: { trip: Trip }) {
   const { data, error } = useRows('expenses', trip.id);
   const remove = useRemove('expenses');
   const [editing, setEditing] = useState<Expense | 'new' | null>(null);
   const days = tripDays(trip.start_date, trip.end_date);
+  useFreshRates(data);
 
   if (error) return <LoadError error={error} />;
   if (!data) return <Loading />;
@@ -171,7 +180,7 @@ export default function LedgerTab({ trip }: { trip: Trip }) {
         <p>國外是免錢不是免稅</p>
       </header>
       <RateBanner key={days.join()} currency={trip.currency} days={days} />
-      <SpendPie expenses={data} />
+      <SpendPie expenses={data} start={trip.start_date} />
       <button className="btn primary wide" onClick={() => setEditing('new')}>
         ＋ 新增花費
       </button>
@@ -183,6 +192,7 @@ export default function LedgerTab({ trip }: { trip: Trip }) {
               <button type="button" className="item-main" aria-label={`編輯 ${e.name}`} onClick={() => setEditing(e)}>
                 <h3>{e.name}</h3>
                 <p className="hint">
+                  {e.spend_date < trip.start_date && '出發前 '}
                   {dayjs(e.spend_date).format('M/D')}・{e.amount.toLocaleString()} {e.currency}
                 </p>
               </button>

@@ -1,14 +1,25 @@
 import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
-import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating } from '../../components/ui';
-import { useRemove, useRows, useSave, type Item, type Trip } from '../../lib/api';
+import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating, Sticker } from '../../components/ui';
+import { lodgingMapName, useRemove, useRows, useSave, type Item, type Lodging, type Trip } from '../../lib/api';
 import { areaName, groupOverlaps, nextStart, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
+import { ITEM_CATEGORIES } from './categories';
 import { DayMap, WeatherStrip, type Stop } from './DayOverview';
+import DayTitle from './DayTitle';
 import ItemForm from './ItemForm';
 
 const posOf = (p: { lat: number | null; lng: number | null }): LatLng | null =>
   p.lat != null && p.lng != null ? [p.lat, p.lng] : null;
+
+const titleOf = (i: Item) => i.nickname || i.place_name;
+
+/** 連到登記住宿的行程，名稱和位置以住宿資料為準，改一次每天都會更新。 */
+function followLodging(item: Item, stay?: Lodging): Item {
+  if (!stay) return item;
+  const { name, nickname, map_provider, lat, lng } = stay;
+  return { ...item, place_name: name, nickname, map_provider, lat: lat ?? item.lat, lng: lng ?? item.lng };
+}
 
 function stayText(minutes: number) {
   const h = Math.floor(minutes / 60);
@@ -18,26 +29,37 @@ function stayText(minutes: number) {
 
 interface CardProps {
   item: Item;
+  lodgings: Lodging[];
   places: TripPlace[];
   focused: boolean;
   onEdit: (item: Item) => void;
 }
 
-function ItemCard({ item, places, focused, onEdit }: CardProps) {
+function ItemCard({ item, lodgings, places, focused, onEdit }: CardProps) {
   const ref = useRef<HTMLElement>(null);
   const save = useSave('itinerary_items');
   const remove = useRemove('itinerary_items');
+  const kind = ITEM_CATEGORIES[item.category];
+  const stay = lodgings.find((l) => l.id === item.lodging_id);
   // Google 只靠名稱搜尋，加上城市才不會跳到別處的同名地點
-  const mapName = item.map_provider === 'google' ? `${item.place_name} ${areaName(places, posOf(item))}`.trim() : item.place_name;
+  const searchName = item.map_provider === 'google' ? `${item.place_name} ${areaName(places, posOf(item))}`.trim() : item.place_name;
+  const mapName = stay ? lodgingMapName(stay) : searchName;
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [focused]);
 
   return (
-    <article ref={ref} className={`card item${focused ? ' flash' : ''}`}>
-      <button type="button" className="item-main" aria-label={`編輯 ${item.place_name}`} onClick={() => onEdit(item)}>
+    <article ref={ref} className={`card item${focused ? ' flash' : ''}`} style={{ backgroundColor: kind.tint }}>
+      <button type="button" className="item-main" aria-label={`編輯 ${titleOf(item)}`} onClick={() => onEdit(item)}>
         <time>{item.start_time.slice(0, 5)}</time>
-        <h3>{item.place_name}</h3>
+        <span className="item-title">
+          <Sticker name={kind.sticker} size={48} />
+          <span>
+            <small>{kind.label}</small>
+            <h3>{titleOf(item)}</h3>
+            {item.nickname && <small>{item.place_name}</small>}
+          </span>
+        </span>
         {item.stay_minutes > 0 && <p className="hint">預計停留 {stayText(item.stay_minutes)}</p>}
         {item.description && <p>{item.description}</p>}
         {item.tip && <p className="tip">Tip：{item.tip}</p>}
@@ -45,7 +67,7 @@ function ItemCard({ item, places, focused, onEdit }: CardProps) {
       <StarRating value={save.isPending ? (save.variables.rating ?? null) : item.rating} onChange={(rating) => save.mutate({ id: item.id, rating })} />
       <div className="row between">
         <MapLink provider={item.map_provider} name={mapName} pos={posOf(item)} />
-        <DeleteButton what={item.place_name} onConfirm={() => remove.mutateAsync(item.id)} />
+        <DeleteButton what={titleOf(item)} onConfirm={() => remove.mutateAsync(item.id)} />
       </div>
     </article>
   );
@@ -53,12 +75,13 @@ function ItemCard({ item, places, focused, onEdit }: CardProps) {
 
 interface FolderProps {
   items: Item[];
+  lodgings: Lodging[];
   places: TripPlace[];
   focusId: string | null;
   onEdit: (item: Item) => void;
 }
 
-function OverlapFolder({ items, places, focusId, onEdit }: FolderProps) {
+function OverlapFolder({ items, lodgings, places, focusId, onEdit }: FolderProps) {
   const [open, setOpen] = useState(false);
   const hasFocus = items.some((i) => i.id === focusId);
   useEffect(() => {
@@ -68,10 +91,10 @@ function OverlapFolder({ items, places, focusId, onEdit }: FolderProps) {
     <div className="folder">
       <button type="button" className="folder-tab" aria-expanded={open} onClick={() => setOpen(!open)}>
         <strong>{items.length} 個行程時間重疊</strong>
-        <span>{items.map((i) => i.place_name).join('、')}</span>
+        <span>{items.map(titleOf).join('、')}</span>
         <span>{open ? '收起' : '打開'}</span>
       </button>
-      {open && items.map((i) => <ItemCard key={i.id} item={i} places={places} focused={i.id === focusId} onEdit={onEdit} />)}
+      {open && items.map((i) => <ItemCard key={i.id} item={i} lodgings={lodgings} places={places} focused={i.id === focusId} onEdit={onEdit} />)}
     </div>
   );
 }
@@ -84,6 +107,7 @@ interface Props {
 
 export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
   const { data, error } = useRows('itinerary_items', trip.id);
+  const { data: lodgings = [] } = useRows('lodgings', trip.id);
   const days = tripDays(trip.start_date, trip.end_date);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -94,10 +118,11 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
   const day = picked && days.includes(picked) ? picked : days[0]; // 改過旅行日期後，原本選的日子可能已不存在
   const items = data
     .filter((i) => i.day_date === day)
+    .map((i) => followLodging(i, lodgings.find((l) => l.id === i.lodging_id)))
     .sort((a, b) => toMinutes(a.start_time) - toMinutes(b.start_time));
   const stops: Stop[] = items.flatMap((i) => {
     const pos = posOf(i);
-    return pos ? [{ id: i.id, name: i.place_name, pos }] : [];
+    return pos ? [{ id: i.id, name: titleOf(i), pos }] : [];
   });
   const here = placesOn(tripPlaces(trip), day);
   const home = here.map(posOf).find(Boolean) ?? null;
@@ -122,15 +147,17 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
         ))}
       </div>
 
+      <DayTitle key={day} trip={trip} day={day} number={days.indexOf(day) + 1} />
+
       {items.length ? (
         <ol className="timeline">
           {groupOverlaps(items).map((group) => (
             <li key={group[0].id}>
               <span className="tick">{group[0].start_time.slice(0, 5)}</span>
               {group.length === 1 ? (
-                <ItemCard item={group[0]} places={here} focused={group[0].id === focusId} onEdit={open} />
+                <ItemCard item={group[0]} lodgings={lodgings} places={here} focused={group[0].id === focusId} onEdit={open} />
               ) : (
-                <OverlapFolder items={group} places={here} focusId={focusId} onEdit={open} />
+                <OverlapFolder items={group} lodgings={lodgings} places={here} focusId={focusId} onEdit={open} />
               )}
             </li>
           ))}
@@ -149,7 +176,7 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
           days={days}
           day={day}
           time={nextStart(items)}
-          center={stops[0]?.pos ?? home}
+          center={home ?? stops[0]?.pos ?? null}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             onDay(saved.day_date);
