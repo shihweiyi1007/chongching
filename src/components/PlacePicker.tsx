@@ -75,6 +75,7 @@ export function PlacePicker({ name, value, center, onName, onProvider, onAddress
       const found = await searchPlace(name, center);
       setResults(found);
       if (!found.length) return '找不到這個名稱。換個寫法、貼上地圖連結，或直接點地圖。';
+      if (found[0].unsure) return '不確定是哪一個，請從下面選。';
       onChange(found[0].pos);
       return '';
     });
@@ -137,9 +138,9 @@ export function PlacePicker({ name, value, center, onName, onProvider, onAddress
           不要標在地圖上
         </button>
       )}
-      {results.length > 1 && (
+      {(results.length > 1 || results[0]?.unsure) && (
         <>
-          <p className="hint">位置不對嗎？換一個：</p>
+          <p className="hint">{results[0].unsure ? '可能的地方：' : '位置不對嗎？換一個：'}</p>
           <ul className="candidates">
             {results.map((r) => (
               <li key={r.label}>

@@ -25,7 +25,7 @@ npm run build   # 型別檢查與建置
 
 - 天氣：Open-Meteo（未來 16 天內）
 - 匯率：fawazahmed0/currency-api，查不到當天就用最新匯率
-- 地圖底圖：OpenFreeMap；地名搜尋：OpenStreetMap。座標一律存 WGS-84，開高德時才換成 GCJ-02
+- 地圖底圖：OpenFreeMap；地名搜尋：OpenStreetMap（Nominatim 與 Photon）。座標一律存 WGS-84，開高德時才換成 GCJ-02
 - 航班：民航局班表與桃園機場今日看板。設定 TDX 金鑰後會優先用 TDX（見 `supabase/upgrade-2.sql`）
 
 ## 換貼圖

@@ -8,7 +8,7 @@ import { DeleteButton, Field, LoadError, Loading, MapLink, Modal, ProviderSelect
 import { lodgingMapName, lookupFlight, useRemove, useRows, useSave, type Expense, type Flight, type Lodging, type Note, type Trip } from '../../lib/api';
 import { airportName, flightSearchUrl, type FlightInfo } from '../../lib/flights';
 import { landsNextDay, tripPlaces } from '../../lib/logic';
-import { locate, mapUrl, type LatLng, type Provider } from '../../lib/maps';
+import { locateLodging, mapUrl, type LatLng, type Provider } from '../../lib/maps';
 
 /** 送出表單：處理中先鎖住按鈕，成功就關閉，失敗留著內容並顯示原因。 */
 function useSubmit(onDone: () => void) {
@@ -53,7 +53,7 @@ function LodgingForm({ lodging, cost: oldCost, trip, onClose }: LodgingFormProps
 
   const submit = run(async () => {
     const storeCost = await cost.prepare();
-    const at = (autoLocate && center && (await locate([name, address], center))) || pos;
+    const at = (autoLocate && center && (await locateLodging(name, address, center))) || pos;
     const saved = await save.mutateAsync({
       id, trip_id: trip.id, nickname, name, address, phone, map_provider: provider, lat: at?.[0] ?? null, lng: at?.[1] ?? null,
     });

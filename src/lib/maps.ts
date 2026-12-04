@@ -1,4 +1,7 @@
 // 座標一律以 WGS-84 儲存（OpenStreetMap 用的座標系），只有開高德時才換成 GCJ-02。
+import { searchPlace } from './placeSearch';
+
+export { searchPlace, type Candidate } from './placeSearch';
 
 export type Provider = 'google' | 'amap' | 'naver';
 export type LatLng = [number, number];
@@ -79,28 +82,17 @@ export function mapUrl(provider: Provider, name: string, pos?: LatLng | null): s
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
-export interface Candidate {
-  label: string;
-  pos: LatLng;
+/** 存檔時自動找位置：只找 center 附近，不確定的不採用，免得「午餐」這種名稱配對到別的地方。 */
+export async function locate(name: string, center: LatLng | null): Promise<LatLng | null> {
+  const found = await searchPlace(name, center, center ? 1 : undefined).catch(() => []);
+  return found.find((c) => !c.unsure)?.pos ?? null;
 }
 
-/** 依序用這些文字找位置，有 center 時只找旅行地點附近，免得「午餐」這種名稱配對到世界另一邊。 */
-export async function locate(queries: string[], center: LatLng | null): Promise<LatLng | null> {
-  for (const query of queries) {
-    const found = query && (await searchPlace(query, center, center ? 1 : undefined).catch(() => []))[0];
-    if (found) return found.pos;
-  }
-  return null;
-}
-
-/** OpenStreetMap 地名搜尋，有給 near 時優先找那附近的；再給 within（度）就只找這個範圍內。公用服務，只在使用者操作時呼叫。 */
-export async function searchPlace(query: string, near?: LatLng | null, within?: number): Promise<Candidate[]> {
-  const r = within ?? 1;
-  const box = near ? `&viewbox=${near[1] - r},${near[0] + r},${near[1] + r},${near[0] - r}${within ? '&bounded=1' : ''}` : '';
-  const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW${box}&q=${encodeURIComponent(query)}`,
-  );
-  if (!res.ok) throw new Error(`地點搜尋失敗（${res.status}）`);
-  const rows: { display_name: string; lat: string; lon: string }[] = await res.json();
-  return rows.map((r) => ({ label: r.display_name, pos: [Number(r.lat), Number(r.lon)] }));
+/** 住宿常有同名大樓，所以地址有日本郵遞區號時，只採用那一區的；名稱找不到就標在那一區。 */
+export async function locateLodging(name: string, address: string, center: LatLng | null): Promise<LatLng | null> {
+  const zip = address.match(/\d{3}-\d{4}/)?.[0];
+  const area = zip && (await searchPlace(zip, center).catch(() => []))[0]?.pos;
+  if (!area) return (await locate(name, center)) ?? (address ? locate(address, center) : null);
+  const found = await searchPlace(name, area, 0.1).catch(() => []);
+  return found.find((c) => Math.hypot(c.pos[0] - area[0], c.pos[1] - area[1]) < 0.015)?.pos ?? area;
 }

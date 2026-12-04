@@ -3,7 +3,7 @@ import { PlacePicker } from '../../components/PlacePicker';
 import { DaySelect, Field, Modal, ProviderSelect, StarRating, Sticker } from '../../components/ui';
 import { useRows, useSave, type Item, type ItemCategory, type Lodging } from '../../lib/api';
 import { flightEnds } from '../../lib/logic';
-import { locate, type LatLng, type Provider } from '../../lib/maps';
+import { locate, locateLodging, type LatLng, type Provider } from '../../lib/maps';
 import { ITEM_CATEGORIES } from './categories';
 
 interface Props {
@@ -60,7 +60,11 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
     e.preventDefault();
     setBusy(true);
     // 出發的機場不在旅行地點附近，所以機場不限範圍
-    const found = autoLocate && (center || category === 'airport') ? await locate([name], category === 'airport' ? null : center) : null;
+    const near = category === 'airport' ? null : center;
+    const lodging = lodgings.find((l) => l.id === lodgingId);
+    let found: LatLng | null = null;
+    if (autoLocate && lodging) found = await locateLodging(lodging.name, lodging.address, near);
+    else if (autoLocate && (near || category === 'airport')) found = await locate(name, near);
     const at = found ?? pos;
     save.mutate(
       {
