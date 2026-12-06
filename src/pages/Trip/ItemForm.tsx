@@ -12,12 +12,13 @@ interface Props {
   days: string[];
   day: string;
   time: string; // 新增時的預設時間
+  arrivesByTransport?: boolean; // 前面有交通，開始時間會自動調整
   center: LatLng | null;
   onClose: () => void;
   onSaved: (item: Item) => void;
 }
 
-export default function ItemForm({ item, tripId, days, day: initialDay, time: initialTime, center, onClose, onSaved }: Props) {
+export default function ItemForm({ item, tripId, days, day: initialDay, time: initialTime, arrivesByTransport, center, onClose, onSaved }: Props) {
   const save = useSave('itinerary_items');
   const lodgings = useRows('lodgings', tripId).data ?? [];
   const flights = useRows('flights', tripId).data ?? [];
@@ -85,7 +86,9 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
     <Modal title={item ? '編輯行程' : '新增行程'} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="chips" role="group" aria-label="類別">
-          {(Object.keys(ITEM_CATEGORIES) as ItemCategory[]).map((key) => (
+          {(Object.keys(ITEM_CATEGORIES) as ItemCategory[])
+            .filter((key) => key !== 'transport' || category === 'transport') // 交通改在兩個行程之間加
+            .map((key) => (
             <button type="button" key={key} aria-pressed={key === category} onClick={() => setCategory(key)}>
               <Sticker name={ITEM_CATEGORIES[key].sticker} size={40} />
               {ITEM_CATEGORIES[key].label}
@@ -147,6 +150,7 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
           </Field>
         </div>
         <ProviderSelect value={provider} onChange={setProvider} />
+        {arrivesByTransport && <p className="hint field">前面有交通，開始時間會依抵達時間自動調整。</p>}
         <Field label="來這裡做什麼">
           <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>

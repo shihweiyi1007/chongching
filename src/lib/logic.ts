@@ -116,12 +116,54 @@ export function nextStart(items: Timed[]): string {
   if (!items.length) return '09:00';
   const end = Math.max(...items.map((i) => toMinutes(i.start_time) + i.stay_minutes));
   const at = Math.min(end, 23 * 60 + 30);
-  return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+  return clock(at);
 }
 
 interface Timed {
   start_time: string;
   stay_minutes: number;
+}
+
+export const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** 進位到下一個 15 分：14:10 → 14:15，14:16 → 14:30，14:15 不變。 */
+export const ceil15 = (minutes: number) => Math.ceil(minutes / 15) * 15;
+
+export interface Leg {
+  from_item: string;
+  to_item: string;
+  minutes: number;
+}
+
+interface Stop extends Timed {
+  id: string;
+}
+
+/** 某個行程到下一個行程的交通；兩個行程之間又插了別的行程就不算。 */
+export const legAfter = <L extends Leg>(sorted: Stop[], k: number, legs: L[]) =>
+  legs.find((l) => l.from_item === sorted[k]?.id && l.to_item === sorted[k + 1]?.id);
+
+/** 出發 = 前一個行程開始 + 停留；抵達 = 出發 + 路上時間（沒有進位）。 */
+export function legTimes(from: Timed, leg: Leg) {
+  const depart = toMinutes(from.start_time) + from.stay_minutes;
+  return { depart, arrive: depart + leg.minutes };
+}
+
+/**
+ * 依交通重排一天的行程：目的地改成抵達時間進位到 15 分，後面的行程全部移動同樣的時間。
+ * 回傳要改的行程 id → 新的開始時間（HH:MM）。
+ */
+export function reflow(items: Stop[], legs: Leg[]): Map<string, string> {
+  const time = new Map(items.map((i) => [i.id, toMinutes(i.start_time)]));
+  const sorted = [...items].sort((a, b) => time.get(a.id)! - time.get(b.id)!);
+  for (let k = 0; k < sorted.length - 1; k++) {
+    const leg = legAfter(sorted, k, legs);
+    if (!leg) continue;
+    const { arrive } = legTimes({ ...sorted[k], start_time: clock(time.get(sorted[k].id)!) }, leg);
+    const delta = Math.min(ceil15(arrive), 23 * 60 + 45) - time.get(sorted[k + 1].id)!;
+    for (let j = k + 1; j < sorted.length && delta; j++) time.set(sorted[j].id, Math.max(0, Math.min(time.get(sorted[j].id)! + delta, 23 * 60 + 59)));
+  }
+  return new Map(items.filter((i) => time.get(i.id) !== toMinutes(i.start_time)).map((i) => [i.id, clock(time.get(i.id)!)]));
 }
 
 /** 依時間排序，並把時間重疊的行程放進同一組（畫面上顯示成資料夾）。 */

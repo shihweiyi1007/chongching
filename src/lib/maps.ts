@@ -82,6 +82,28 @@ export function mapUrl(provider: Provider, name: string, pos?: LatLng | null): s
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
+export interface Spot {
+  name: string;
+  pos: LatLng | null;
+}
+
+/** 在地圖 App 裡查兩地之間的路線。Naver 只有 App 能帶入起訖點。 */
+export function directionsUrl(provider: Provider, mode: 'train' | 'bus' | 'car' | 'walk' | 'bike', from: Spot, to: Spot): string {
+  if (provider === 'amap' && from.pos && to.pos) {
+    const at = ({ name, pos }: Spot) => `${[...wgsToGcj(...pos!)].reverse().map((n) => n.toFixed(6)).join()},${encodeURIComponent(name)}`;
+    const amapMode = { train: 'bus', bus: 'bus', car: 'car', walk: 'walk', bike: 'ride' }[mode];
+    return `https://uri.amap.com/navigation?from=${at(from)}&to=${at(to)}&mode=${amapMode}&coordinate=gaode&src=kj-trip&callnative=1`;
+  }
+  if (provider === 'naver' && from.pos && to.pos) {
+    const naverMode = { train: 'public', bus: 'public', car: 'car', walk: 'walk', bike: 'bicycle' }[mode];
+    const q = (k: string, { name, pos }: Spot) => `${k}lat=${pos![0]}&${k}lng=${pos![1]}&${k}name=${encodeURIComponent(name)}`;
+    return `nmap://route/${naverMode}?${q('s', from)}&${q('d', to)}&appname=kj-trip`;
+  }
+  const where = ({ name, pos }: Spot) => encodeURIComponent(pos ? pos.join() : name);
+  const travelmode = { train: 'transit', bus: 'transit', car: 'driving', walk: 'walking', bike: 'bicycling' }[mode];
+  return `https://www.google.com/maps/dir/?api=1&origin=${where(from)}&destination=${where(to)}&travelmode=${travelmode}`;
+}
+
 /** 存檔時自動找位置：只找 center 附近，不確定的不採用，免得「午餐」這種名稱配對到別的地方。 */
 export async function locate(name: string, center: LatLng | null): Promise<LatLng | null> {
   const found = await searchPlace(name, center, center ? 1 : undefined).catch(() => []);

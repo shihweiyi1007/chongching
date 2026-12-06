@@ -1,3 +1,4 @@
+import { Credits } from '../../components/Credits';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -144,6 +145,7 @@ export default function HomePage() {
         </section>
       </div>
 
+      <Credits />
       {editing && <TripForm trip={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       {declaring && <Declaration onClose={() => setDeclaring(false)} />}
     </main>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAINBOW, areaName, averageRate, averageRating, flightEnds, groupOverlaps, nextStart, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
+import { RAINBOW, areaName, averageRate, averageRating, ceil15, flightEnds, groupOverlaps, reflow, nextStart, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
 import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
 
 const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
@@ -91,4 +91,29 @@ it('座標換算可還原，經緯度順序自動判斷', () => {
   expect(lng).toBeCloseTo(106.577, 5);
   expect(parseLatLng('106.577, 29.557')).toEqual([29.557, 106.577]);
   expect(parseLatLng('解放碑')).toBeNull();
+});
+
+it('交通抵達時間進位到 15 分', () => {
+  expect([14 * 60 + 10, 14 * 60 + 16, 14 * 60 + 15].map(ceil15).map((m) => `${Math.floor(m / 60)}:${m % 60}`)).toEqual(['14:15', '14:30', '14:15']);
+});
+
+describe('依交通重排', () => {
+  const at = (id: string, start_time: string, stay_minutes = 60) => ({ id, start_time, stay_minutes });
+  const day = [at('a', '10:00'), at('b', '11:00'), at('c', '13:00'), at('d', '15:00')];
+  it('目的地從抵達時間開始，後面全部一起延', () => {
+    // a 11:00 出發，走 40 分鐘 11:40 到，b 改 11:45，後面延 45 分鐘
+    expect(Object.fromEntries(reflow(day, [{ from_item: 'a', to_item: 'b', minutes: 40 }]))).toEqual({ b: '11:45', c: '13:45', d: '15:45' });
+  });
+  it('提早到就往前移', () => {
+    expect(Object.fromEntries(reflow(day, [{ from_item: 'b', to_item: 'c', minutes: 10 }]))).toEqual({ c: '12:15', d: '14:15' });
+  });
+  it('已經排好就不改，中間插了別的行程的交通不算', () => {
+    expect(reflow(day, [{ from_item: 'a', to_item: 'b', minutes: 0 }]).size).toBe(0);
+    expect(reflow(day, [{ from_item: 'a', to_item: 'c', minutes: 300 }]).size).toBe(0);
+  });
+  it('連續兩段交通依序推', () => {
+    const legs = [{ from_item: 'a', to_item: 'b', minutes: 40 }, { from_item: 'b', to_item: 'c', minutes: 20 }];
+    // b 11:45 開始停 60 分 12:45 出發，20 分鐘 13:05 到，c 13:15，d 跟著 c 的移動
+    expect(Object.fromEntries(reflow(day, legs))).toEqual({ b: '11:45', c: '13:15', d: '15:15' });
+  });
 });

@@ -4,6 +4,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../config';
 import type { FlightInfo } from './flights';
 import type { TripPlace } from './logic';
 import type { Provider } from './maps';
+import type { Mode } from './routes';
 
 export const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const supabase = createClient(SUPABASE_URL || 'http://localhost', SUPABASE_ANON_KEY || 'missing');
@@ -104,6 +105,16 @@ export interface Flight {
   map_provider: Provider;
 }
 
+export interface Transport {
+  id: string;
+  trip_id: string;
+  from_item: string;
+  to_item: string;
+  mode: Mode;
+  minutes: number;
+  auto: boolean; // false 表示分鐘數是自己填的
+}
+
 export interface Note {
   id: string;
   trip_id: string;
@@ -119,6 +130,7 @@ export interface Tables {
   lodgings: Lodging;
   flights: Flight;
   notes: Note;
+  transports: Transport;
 }
 
 export interface TripWithStats extends Trip {
@@ -166,6 +178,21 @@ export function useSave<K extends keyof Tables>(table: K) {
       const { data, error } = await query.select().single();
       if (error) throw error;
       return data as unknown as Tables[K];
+    },
+    onSuccess: refresh,
+  });
+}
+
+/** 一次改好幾個行程的開始時間（交通重排用），全部改完才重新讀取。 */
+export function useShiftTimes() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (changes: Map<string, string>) => {
+      const results = await Promise.all(
+        [...changes].map(([id, start_time]) => supabase.from('itinerary_items').update({ start_time }).eq('id', id)),
+      );
+      const failed = results.find((r) => r.error);
+      if (failed) throw failed.error;
     },
     onSuccess: refresh,
   });

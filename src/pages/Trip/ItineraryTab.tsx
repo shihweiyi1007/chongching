@@ -1,13 +1,16 @@
 import dayjs from 'dayjs';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating, Sticker } from '../../components/ui';
-import { lodgingMapName, useRemove, useRows, useSave, type Item, type Lodging, type Trip } from '../../lib/api';
-import { areaName, groupOverlaps, nextStart, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
+import { lodgingMapName, useRemove, useRows, useSave, useShiftTimes, type Item, type Lodging, type Transport, type Trip } from '../../lib/api';
+import { areaName, clock, groupOverlaps, legAfter, legTimes, nextStart, reflow, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
+import { MODES } from '../../lib/routes';
 import { ITEM_CATEGORIES } from './categories';
 import { DayMap, WeatherStrip, type Stop } from './DayOverview';
 import DayTitle from './DayTitle';
 import ItemForm from './ItemForm';
+import TransportForm from './TransportForm';
+import { Vehicle } from './Vehicle';
 
 const posOf = (p: { lat: number | null; lng: number | null }): LatLng | null =>
   p.lat != null && p.lng != null ? [p.lat, p.lng] : null;
@@ -25,6 +28,44 @@ function stayText(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return [h && `${h} 小時`, m && `${m} 分鐘`].filter(Boolean).join(' ');
+}
+
+/** 交通時間一變，目的地和後面的行程跟著移動（規則見 logic.ts 的 reflow）。 */
+function useReflow(items?: Item[], legs?: Transport[]) {
+  const shift = useShiftTimes();
+  const sent = useRef(''); // 存失敗時不要一直重送同樣的修改
+  useEffect(() => {
+    if (!items || !legs || shift.isPending) return;
+    const changes = new Map<string, string>();
+    for (const day of new Set(items.map((i) => i.day_date))) {
+      for (const [id, time] of reflow(items.filter((i) => i.day_date === day), legs)) changes.set(id, time);
+    }
+    const key = JSON.stringify([...changes]);
+    if (!changes.size || key === sent.current) return;
+    sent.current = key;
+    shift.mutate(changes, { onSuccess: () => (sent.current = '') });
+  }, [items, legs, shift.isPending]);
+}
+
+function LegRow({ from, leg, onEdit }: { from: Item; leg: Transport; onEdit: () => void }) {
+  const { depart, arrive } = legTimes(from, leg);
+  return (
+    <li className="leg">
+      <span className="tick">{clock(depart)}</span>
+      <span className="tick end">{clock(arrive % 1440)}</span>
+      <button type="button" className="leg-card" aria-label={`編輯交通：${MODES[leg.mode]} ${leg.minutes} 分鐘`} onClick={onEdit}>
+        <span className="track" aria-hidden="true">
+          <span className="runner">
+            <Vehicle mode={leg.mode} size={48} moving />
+          </span>
+        </span>
+        <span>
+          {MODES[leg.mode]}・{stayText(leg.minutes) || '0 分鐘'}
+          {!leg.auto && <small className="hint">（自己填的）</small>}
+        </span>
+      </button>
+    </li>
+  );
 }
 
 interface CardProps {
@@ -103,7 +144,10 @@ interface Props {
 export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
   const { data, error } = useRows('itinerary_items', trip.id);
   const { data: lodgings = [] } = useRows('lodgings', trip.id);
+  const { data: legs } = useRows('transports', trip.id);
   const days = tripDays(trip.start_date, trip.end_date);
+  const [legEdit, setLegEdit] = useState<{ from: Item; to: Item; leg?: Transport } | null>(null);
+  useReflow(data, legs);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
 
@@ -146,16 +190,31 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
 
       {items.length ? (
         <ol className="timeline">
-          {groupOverlaps(items).map((group) => (
-            <li key={group[0].id}>
-              <span className="tick">{group[0].start_time.slice(0, 5)}</span>
-              {group.length === 1 ? (
-                <ItemCard item={group[0]} lodgings={lodgings} places={here} focused={group[0].id === focusId} onEdit={open} />
-              ) : (
-                <OverlapFolder items={group} lodgings={lodgings} places={here} focusId={focusId} onEdit={open} />
-              )}
-            </li>
-          ))}
+          {groupOverlaps(items).map((group, g, groups) => {
+            const from = group[group.length - 1];
+            const to = groups[g + 1]?.[0];
+            const leg = to && legAfter(items, items.indexOf(from), legs ?? []);
+            return (
+              <Fragment key={group[0].id}>
+                <li>
+                  <span className="tick">{group[0].start_time.slice(0, 5)}</span>
+                  {group.length === 1 ? (
+                    <ItemCard item={group[0]} lodgings={lodgings} places={here} focused={group[0].id === focusId} onEdit={open} />
+                  ) : (
+                    <OverlapFolder items={group} lodgings={lodgings} places={here} focusId={focusId} onEdit={open} />
+                  )}
+                </li>
+                {leg && <LegRow from={from} leg={leg} onEdit={() => setLegEdit({ from, to, leg })} />}
+                {to && !leg && legs && (
+                  <li className="leg-add">
+                    <button type="button" aria-label={`新增交通：${titleOf(from)} 到 ${titleOf(to)}`} onClick={() => setLegEdit({ from, to })}>
+                      ＋ 交通
+                    </button>
+                  </li>
+                )}
+              </Fragment>
+            );
+          })}
         </ol>
       ) : (
         <EmptyState sticker="run">這天還沒有行程。</EmptyState>
@@ -171,6 +230,7 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
           days={days}
           day={day}
           time={nextStart(items)}
+          arrivesByTransport={editing !== 'new' && Boolean(legs?.some((l) => l.to_item === editing.id))}
           center={home ?? stops[0]?.pos ?? null}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
@@ -179,6 +239,7 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
           }}
         />
       )}
+      {legEdit && <TransportForm {...legEdit} onClose={() => setLegEdit(null)} />}
     </>
   );
 }

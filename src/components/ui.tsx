@@ -9,13 +9,13 @@ export type StickerName =
   | 'write' | 'gift' | 'bed' | 'puzzled' | 'thumbs' | 'backpack'
   | 'waiter' | 'dash' | 'bench';
 
-/** 60px 以上用動圖，小圖示和開了「減少動態效果」的裝置用靜態圖。 */
-export function Sticker({ name, size = 96 }: { name: StickerName; size?: number }) {
+/** 預設 60px 以上用動圖，小圖示和開了「減少動態效果」的裝置用靜態圖。 */
+export function Sticker({ name, size = 96, animated = size >= 60 }: { name: StickerName; size?: number; animated?: boolean }) {
   const file = `${import.meta.env.BASE_URL}stickers/${name}`;
   return (
     <picture>
       <source srcSet={`${file}.png`} media="(prefers-reduced-motion: reduce)" />
-      <img className="sticker" src={`${file}.${size >= 60 ? 'webp' : 'png'}`} width={size} height={size} alt="" />
+      <img className="sticker" src={`${file}.${animated ? 'webp' : 'png'}`} width={size} height={size} alt="" />
     </picture>
   );
 }

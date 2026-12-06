@@ -65,6 +65,34 @@ const SHAPES = {
       <Face x={24} y={18} />
     </>
   ),
+  train: (
+    <>
+      <rect x="9" y="5" width="30" height="32" rx="9" fill="#ff9a9a" />
+      <rect x="14" y="10" width="20" height="10" rx="3" fill="#fff" />
+      <path d="M14 43l4-6M34 43l-4-6M16 41h16" />
+      <circle cx="16" cy="30" r="2" fill="#fff" />
+      <circle cx="32" cy="30" r="2" fill="#fff" />
+      <Face x={24} y={15} />
+    </>
+  ),
+  car: (
+    <>
+      <path d="M5 33v-8l6-2 5-9h16l6 9 5 2v8z" fill="#ffd966" />
+      <path d="M18 17h12l3 6H15z" fill="#fff" />
+      <circle cx="14" cy="34" r="5" fill="#fff" />
+      <circle cx="34" cy="34" r="5" fill="#fff" />
+      <Face x={24} y={28} />
+    </>
+  ),
+  bike: (
+    <>
+      <circle cx="11" cy="32" r="8" fill="#fff" />
+      <circle cx="37" cy="32" r="8" fill="#fff" />
+      <path d="M11 32l8-14h12l6 14M19 18l6 14h-14M29 12h5M17 14h5" />
+      <circle cx="24" cy="10" r="6" fill="#fff" />
+      <Face x={24} y={10} />
+    </>
+  ),
   coin: (
     <>
       <circle cx="24" cy="24" r="17" fill="#ffe066" />

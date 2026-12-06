@@ -174,6 +174,18 @@ input:not([type='checkbox']), select, textarea {
 .item .sticker { float: right; margin: -4px -4px 4px 10px; }
 .day-title { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-bottom: 14px; padding: 0; background: none; border: 0; text-align: left; font-size: 20px; }
 .day-title strong { flex: none; }
+.timeline > li.leg::after { background: #fff; }
+.leg .tick.end { top: auto; bottom: 22px; }
+.leg .tick.end::after { content: ''; position: absolute; left: 44px; top: 4px; width: 15px; height: 15px; background: #fff; border: var(--line); border-radius: 50%; }
+.leg-card { display: grid; gap: 4px; width: 100%; min-height: 104px; padding: 8px 12px; text-align: left; background: none; border: 2px dashed var(--soft); border-radius: 16px; }
+.track { position: relative; display: block; height: 48px; overflow: hidden; }
+.runner { position: absolute; top: 2px; left: 0; animation: stroll 7s linear infinite; }
+@keyframes stroll { from { left: 0; } to { left: calc(100% - 48px); } }
+.timeline > li.leg-add::after { display: none; }
+.leg-add button { min-height: 36px; padding: 4px 14px; color: var(--soft); background: none; border: 2px dashed var(--soft); border-radius: 999px; }
+.leg-route { margin-bottom: 12px; font-weight: 700; }
+.credits { margin: 28px 0 8px; font-size: 13px; text-align: center; color: var(--soft); }
+.credits a { display: inline-block; padding: 6px 0; }
 .item time { display: none; }
 .folder .item time { display: block; font-size: 14px; color: var(--soft); }
 .item.flash { animation: flash 1.8s ease-out; }
@@ -225,6 +237,7 @@ a[href^='tel:'], .airport { display: inline-block; padding: 8px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .item.flash { animation: none; outline: 4px solid var(--accent); }
+  .runner { animation: none; }
 }
 @media (max-width: 370px) {
   .weather .sticker { display: none; }
