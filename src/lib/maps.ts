@@ -1,3 +1,4 @@
+import type { RoadMode } from './routes';
 // 座標一律以 WGS-84 儲存（OpenStreetMap 用的座標系），只有開高德時才換成 GCJ-02。
 import { searchPlace } from './placeSearch';
 
@@ -88,7 +89,7 @@ export interface Spot {
 }
 
 /** 在地圖 App 裡查兩地之間的路線。Naver 只有 App 能帶入起訖點。 */
-export function directionsUrl(provider: Provider, mode: 'train' | 'bus' | 'car' | 'walk' | 'bike', from: Spot, to: Spot): string {
+export function directionsUrl(provider: Provider, mode: RoadMode, from: Spot, to: Spot): string {
   if (provider === 'amap' && from.pos && to.pos) {
     const at = ({ name, pos }: Spot) => `${[...wgsToGcj(...pos!)].reverse().map((n) => n.toFixed(6)).join()},${encodeURIComponent(name)}`;
     const amapMode = { train: 'bus', bus: 'bus', car: 'car', walk: 'walk', bike: 'ride' }[mode];

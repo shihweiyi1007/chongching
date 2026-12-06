@@ -111,6 +111,7 @@ export interface Transport {
   from_item: string;
   to_item: string;
   mode: Mode;
+  flight_id: string | null; // 飛機：照這個航班的起飛、降落時間
   minutes: number;
   auto: boolean; // false 表示分鐘數是自己填的
 }

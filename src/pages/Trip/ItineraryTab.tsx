@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating, Sticker } from '../../components/ui';
-import { lodgingMapName, useRemove, useRows, useSave, useShiftTimes, type Item, type Lodging, type Transport, type Trip } from '../../lib/api';
-import { areaName, clock, groupOverlaps, legAfter, legTimes, nextStart, reflow, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
+import { lodgingMapName, useRemove, useRows, useSave, useShiftTimes, type Flight, type Item, type Lodging, type Transport, type Trip } from '../../lib/api';
+import { areaName, clock, flightClock, groupOverlaps, legAfter, legTimes, nextStart, reflow, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
 import type { LatLng } from '../../lib/maps';
 import { MODES } from '../../lib/routes';
 import { ITEM_CATEGORIES } from './categories';
@@ -30,8 +30,16 @@ function stayText(minutes: number) {
   return [h && `${h} 小時`, m && `${m} 分鐘`].filter(Boolean).join(' ');
 }
 
+/** 飛機的交通照登記的航班時間。 */
+export type TimedLeg = Transport & { fixed?: { depart: number; arrive: number } };
+const timeLegs = (legs: Transport[] | undefined, flights: Flight[]): TimedLeg[] | undefined =>
+  legs?.map((l) => {
+    const f = l.mode === 'plane' ? flights.find((x) => x.id === l.flight_id) : undefined;
+    return { ...l, fixed: f && flightClock(f) };
+  });
+
 /** 交通時間一變，目的地和後面的行程跟著移動（規則見 logic.ts 的 reflow）。 */
-function useReflow(items?: Item[], legs?: Transport[]) {
+function useReflow(items?: Item[], legs?: TimedLeg[]) {
   const shift = useShiftTimes();
   const sent = useRef(''); // 存失敗時不要一直重送同樣的修改
   useEffect(() => {
@@ -47,21 +55,22 @@ function useReflow(items?: Item[], legs?: Transport[]) {
   }, [items, legs, shift.isPending]);
 }
 
-function LegRow({ from, leg, onEdit }: { from: Item; leg: Transport; onEdit: () => void }) {
+function LegRow({ from, leg, onEdit }: { from: Item; leg: TimedLeg; onEdit: () => void }) {
   const { depart, arrive } = legTimes(from, leg);
   return (
     <li className="leg">
       <span className="tick">{clock(depart)}</span>
       <span className="tick end">{clock(arrive % 1440)}</span>
-      <button type="button" className="leg-card" aria-label={`編輯交通：${MODES[leg.mode]} ${leg.minutes} 分鐘`} onClick={onEdit}>
+      <button type="button" className="leg-card" aria-label={`編輯交通：${MODES[leg.mode]} ${arrive - depart} 分鐘`} onClick={onEdit}>
         <span className="track" aria-hidden="true">
           <span className="runner">
             <Vehicle mode={leg.mode} size={48} moving />
           </span>
         </span>
         <span>
-          {MODES[leg.mode]}・{stayText(leg.minutes) || '0 分鐘'}
-          {!leg.auto && <small className="hint">（自己填的）</small>}
+          {MODES[leg.mode]}・{stayText(arrive - depart) || '0 分鐘'}
+          {leg.mode === 'plane' && !leg.fixed && <small className="hint">（航班沒有時間）</small>}
+          {leg.mode !== 'plane' && !leg.auto && <small className="hint">（自己填的）</small>}
         </span>
       </button>
     </li>
@@ -144,9 +153,11 @@ interface Props {
 export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
   const { data, error } = useRows('itinerary_items', trip.id);
   const { data: lodgings = [] } = useRows('lodgings', trip.id);
-  const { data: legs } = useRows('transports', trip.id);
+  const { data: rawLegs } = useRows('transports', trip.id);
+  const { data: flights } = useRows('flights', trip.id);
+  const legs = useMemo(() => timeLegs(rawLegs, flights ?? []), [rawLegs, flights]);
   const days = tripDays(trip.start_date, trip.end_date);
-  const [legEdit, setLegEdit] = useState<{ from: Item; to: Item; leg?: Transport } | null>(null);
+  const [legEdit, setLegEdit] = useState<{ from: Item; to: Item; leg?: TimedLeg } | null>(null);
   useReflow(data, legs);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);

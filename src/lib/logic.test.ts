@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAINBOW, areaName, averageRate, averageRating, ceil15, flightEnds, groupOverlaps, reflow, nextStart, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
+import { RAINBOW, areaName, averageRate, averageRating, ceil15, flightClock, flightEnds, groupOverlaps, reflow, nextStart, placesOn, rainbowColors, rainbowCount, splitPlaces, splitTrips, tripDays } from './logic';
 import { gcjToWgs, parseLatLng, wgsToGcj } from './maps';
 
 const trip = (id: string, start_date: string, end_date = start_date) => ({ id, start_date, end_date });
@@ -115,5 +115,14 @@ describe('依交通重排', () => {
     const legs = [{ from_item: 'a', to_item: 'b', minutes: 40 }, { from_item: 'b', to_item: 'c', minutes: 20 }];
     // b 11:45 開始停 60 分 12:45 出發，20 分鐘 13:05 到，c 13:15，d 跟著 c 的移動
     expect(Object.fromEntries(reflow(day, legs))).toEqual({ b: '11:45', c: '13:15', d: '15:15' });
+  });
+
+  it('飛機照航班時間，不管前一個行程幾點結束', () => {
+    const f = { id: 'f', flight_no: 'BR198', flight_date: '2027-01-08', flight_time: '08:50:00', airport: 'TPE', arrive_time: '13:05:00', arrive_airport: 'NRT' };
+    const fixed = flightClock(f)!;
+    expect(fixed).toEqual({ depart: 530, arrive: 785 });
+    expect(Object.fromEntries(reflow(day, [{ from_item: 'a', to_item: 'b', minutes: 255, fixed }]))).toEqual({ b: '13:15', c: '15:15', d: '17:15' });
+    expect(flightClock({ ...f, arrive_time: null })).toBeUndefined();
+    expect(flightClock({ ...f, flight_time: '23:30', arrive_time: '03:40' })!.arrive).toBe(3 * 60 + 40 + 1440);
   });
 });

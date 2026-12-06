@@ -133,6 +133,14 @@ export interface Leg {
   from_item: string;
   to_item: string;
   minutes: number;
+  /** 飛機：起飛、降落時間照航班，不從前一個行程算（分鐘，隔天降落會超過 1440）。 */
+  fixed?: { depart: number; arrive: number };
+}
+
+/** 航班的起飛、降落時間（當地時間）；沒填齊回傳 undefined。 */
+export function flightClock(f: FlightTimes) {
+  if (!f.flight_time || !f.arrive_time) return undefined;
+  return { depart: toMinutes(f.flight_time), arrive: toMinutes(f.arrive_time) + (landsNextDay(f) ? 1440 : 0) };
 }
 
 interface Stop extends Timed {
@@ -145,6 +153,7 @@ export const legAfter = <L extends Leg>(sorted: Stop[], k: number, legs: L[]) =>
 
 /** 出發 = 前一個行程開始 + 停留；抵達 = 出發 + 路上時間（沒有進位）。 */
 export function legTimes(from: Timed, leg: Leg) {
+  if (leg.fixed) return leg.fixed;
   const depart = toMinutes(from.start_time) + from.stay_minutes;
   return { depart, arrive: depart + leg.minutes };
 }

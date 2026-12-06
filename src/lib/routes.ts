@@ -1,8 +1,10 @@
 import type { LatLng } from './maps';
 
-export type Mode = 'train' | 'bus' | 'car' | 'walk' | 'bike';
+export type Mode = 'train' | 'bus' | 'car' | 'walk' | 'bike' | 'plane';
+/** 可以用地圖查路線的交通工具（飛機的時間來自登記的航班）。 */
+export type RoadMode = Exclude<Mode, 'plane'>;
 
-export const MODES: Record<Mode, string> = { train: '火車', bus: '公車', car: '搭車', walk: '走路', bike: '腳踏車' };
+export const MODES: Record<Mode, string> = { train: '火車', bus: '公車', car: '搭車', walk: '走路', bike: '腳踏車', plane: '飛機' };
 
 const PROFILE: Partial<Record<Mode, string>> = { car: 'car', walk: 'foot', bike: 'bike' };
 const TRANSIT: Partial<Record<Mode, string>> = { train: 'RAIL,SUBWAY,METRO', bus: 'BUS,COACH,TRAM' }; // 首爾的公車被標成 TRAM
@@ -42,7 +44,7 @@ async function transit(modes: string, from: LatLng, to: LatLng, day: string, min
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /** 從 from 到 to 要幾分鐘；查不到回傳 null。day、minutes 是出發的日期和時間（當地）。 */
-export async function travelMinutes(mode: Mode, from: LatLng, to: LatLng, day: string, minutes: number): Promise<number | null> {
+export async function travelMinutes(mode: RoadMode, from: LatLng, to: LatLng, day: string, minutes: number): Promise<number | null> {
   const profile = PROFILE[mode];
   if (profile) return road(profile, from, to);
   const modes = TRANSIT[mode]!;
