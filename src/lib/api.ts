@@ -127,6 +127,7 @@ export interface Note {
   id: string;
   trip_id: string;
   content: string;
+  done: boolean;
 }
 
 export interface Tables {

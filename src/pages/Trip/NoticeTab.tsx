@@ -5,7 +5,7 @@ import { Doodle } from '../../components/Doodle';
 import { LinkInput } from '../../components/LinkInput';
 import { PlacePicker } from '../../components/PlacePicker';
 import { DeleteButton, Field, LoadError, Loading, MapLink, Modal, ProviderSelect, Sticker } from '../../components/ui';
-import { lodgingMapName, lookupFlight, useRemove, useRows, useSave, type Expense, type Flight, type Lodging, type Note, type Trip } from '../../lib/api';
+import { lodgingMapName, lookupFlight, useRemove, useRows, useSave, type Expense, type Flight, type Lodging, type Trip } from '../../lib/api';
 import { airlineOf, airportName, flightSearchUrl, type FlightInfo } from '../../lib/flights';
 import { FlightCard } from './FlightCard';
 import { tripPlaces } from '../../lib/logic';
@@ -267,58 +267,17 @@ function FlightForm({ flight, cost: oldCost, direction, trip, onClose }: FlightF
   );
 }
 
-function NoteForm({ tripId }: { tripId: string }) {
-  const save = useSave('notes');
-  const [content, setContent] = useState('');
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    save.mutate({ trip_id: tripId, content }, { onSuccess: () => setContent('') });
-  };
-  return (
-    <form className="row" onSubmit={submit}>
-      <input required aria-label="新的注意事項" placeholder="例如：護照要帶！" value={content} onChange={(e) => setContent(e.target.value)} />
-      <button className="btn primary small" disabled={save.isPending}>
-        新增
-      </button>
-    </form>
-  );
-}
-
-function NoteEditor({ note, onClose }: { note: Note; onClose: () => void }) {
-  const save = useSave('notes');
-  const [content, setContent] = useState(note.content);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    save.mutate({ id: note.id, content }, { onSuccess: onClose });
-  };
-  return (
-    <Modal title="編輯注意事項" onClose={onClose}>
-      <form onSubmit={submit}>
-        <Field label="內容">
-          <textarea required rows={4} value={content} onChange={(e) => setContent(e.target.value)} />
-        </Field>
-        <button className="btn primary" disabled={save.isPending}>
-          儲存
-        </button>
-      </form>
-    </Modal>
-  );
-}
-
 export default function NoticeTab({ trip }: { trip: Trip }) {
   const lodgings = useRows('lodgings', trip.id);
   const flights = useRows('flights', trip.id);
-  const notes = useRows('notes', trip.id);
   const expenses = useRows('expenses', trip.id);
   const removeLodging = useRemove('lodgings');
-  const removeNote = useRemove('notes');
   const [lodging, setLodging] = useState<Lodging | 'new' | null>(null);
-  const [note, setNote] = useState<Note | null>(null);
   const [direction, setDirection] = useState<Direction | null>(null);
 
-  const error = lodgings.error ?? flights.error ?? notes.error ?? expenses.error;
+  const error = lodgings.error ?? flights.error ?? expenses.error;
   if (error) return <LoadError error={error} />;
-  if (!lodgings.data || !flights.data || !notes.data || !expenses.data) return <Loading />;
+  if (!lodgings.data || !flights.data || !expenses.data) return <Loading />;
   const flightOf = (d: Direction) => flights.data.find((f) => f.direction === d);
 
   const costOf = (key: 'lodging_id' | 'flight_id', id?: string) => (id ? expenses.data.find((e) => e[key] === id) : undefined);
@@ -375,26 +334,8 @@ export default function NoticeTab({ trip }: { trip: Trip }) {
         </div>
       </section>
 
-      <section className="notice">
-        <h3>
-          <Doodle name="paw" size={40} /> 注意事項
-        </h3>
-        <NoteForm tripId={trip.id} />
-        <ul className="notes">
-          {notes.data.map((n) => (
-            <li key={n.id}>
-              <p>{n.content}</p>
-              <button type="button" className="btn-text" onClick={() => setNote(n)}>
-                編輯
-              </button>
-              <DeleteButton what={n.content} onConfirm={() => removeNote.mutateAsync(n.id)} />
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {lodging && <LodgingForm lodging={lodgingRow} cost={costOf('lodging_id', lodgingRow?.id)} trip={trip} onClose={() => setLodging(null)} />}
-      {note && <NoteEditor note={note} onClose={() => setNote(null)} />}
       {direction && <FlightForm flight={flightOf(direction)} cost={costOf('flight_id', flightOf(direction)?.id)} direction={direction} trip={trip} onClose={() => setDirection(null)} />}
     </>
   );

@@ -142,7 +142,7 @@ input:not([type='checkbox']), select, textarea {
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--card); border-top: var(--line);
 }
-.tabbar a { flex: 1; max-width: 170px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; text-decoration: none; }
+.tabbar a { flex: 1; max-width: 170px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; text-align: center; line-height: 1.2; white-space: nowrap; text-decoration: none; }
 .tabbar a.active { background: var(--accent); }
 .tab-title { text-align: center; margin: 8px 0 14px; }
 .tab-title p { color: var(--soft); }
@@ -286,3 +286,24 @@ a[href^='tel:'], .airport { display: inline-block; padding: 8px 0; }
 .fc-btn { width: 100%; }
 .fc-empty { margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .fc-plane { animation: none; } }
+
+/* 待辦清單 */
+.todo-progress { height: 16px; margin: 0 4px 16px; background: #fff; border: var(--line); border-radius: 999px; overflow: hidden; }
+.todo-progress span { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--accent) 0 10px, #ffe89a 10px 20px); border-right: 2px solid var(--ink); transition: width 0.3s; }
+.todo-progress span[style='width: 0%;'] { border-right: 0; }
+.todo-add { display: flex; gap: 8px; margin-bottom: 16px; }
+.todo-add input { flex: 1; min-width: 0; }
+.todo-add .btn { flex: none; }
+.todo-list { display: grid; gap: 10px; margin: 0 0 18px; padding: 0; list-style: none; }
+.todo { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 8px; background: var(--note); border: var(--line); border-radius: 4px 18px 14px 20px / 18px 6px 20px 12px; box-shadow: 0 3px 0 var(--ink); }
+.todo:nth-child(3n + 2) { background: #e3f4d6; }
+.todo:nth-child(3n) { background: #ffe0e6; }
+.todo-check { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: #fff; border: var(--line); border-radius: 12px 16px 11px 15px; }
+.todo-check svg { animation: stamp 0.25s ease-out; }
+@keyframes stamp { from { transform: scale(1.8) rotate(-20deg); opacity: 0; } }
+.todo-text { flex: 1; min-width: 0; min-height: 44px; padding: 6px 0; text-align: left; background: none; border: 0; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.todo.done { background: #f1ebe3; box-shadow: none; }
+.todo.done .todo-text { color: var(--soft); text-decoration: line-through 2px; }
+.todo-heading { margin: 8px 0 10px; font-size: 16px; color: var(--soft); }
+.todo-all { margin: 0 0 16px; text-align: center; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .todo-check svg { animation: none; } }
