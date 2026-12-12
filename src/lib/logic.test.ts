@@ -126,3 +126,22 @@ describe('依交通重排', () => {
     expect(flightClock({ ...f, flight_time: '23:30', arrive_time: '03:40' })!.arrive).toBe(3 * 60 + 40 + 1440);
   });
 });
+
+describe('航班卡片', async () => {
+  const { airportCode, flightMinutes, airlineOf } = await import('./flights');
+  it('舊資料只有中文機場名稱也找得到代碼', () => {
+    expect(airportCode('', '桃園國際機場')).toBe('TPE');
+    expect(airportCode('', 'kix')).toBe('KIX');
+    expect(airportCode('nrt', '隨便')).toBe('NRT');
+    expect(airportCode('', '不知道的機場')).toBe('');
+  });
+  it('飛行時間換算時差', () => {
+    expect(flightMinutes('TPE', 'KIX', '08:20', '11:55')).toBe(155); // 範例圖：約 2 小時 35 分
+    expect(flightMinutes('KIX', 'TPE', '18:55', '21:20')).toBe(205); // 約 3 小時 25 分
+    expect(flightMinutes('TPE', 'XXX', '08:20', '11:55')).toBeNull();
+  });
+  it('從班機號碼猜航空公司', () => {
+    expect(airlineOf('br132')).toBe('長榮航空');
+    expect(airlineOf('IT213')).toBe('台灣虎航');
+  });
+});

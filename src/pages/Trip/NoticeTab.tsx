@@ -6,9 +6,10 @@ import { LinkInput } from '../../components/LinkInput';
 import { PlacePicker } from '../../components/PlacePicker';
 import { DeleteButton, Field, LoadError, Loading, MapLink, Modal, ProviderSelect, Sticker } from '../../components/ui';
 import { lodgingMapName, lookupFlight, useRemove, useRows, useSave, type Expense, type Flight, type Lodging, type Note, type Trip } from '../../lib/api';
-import { airportName, flightSearchUrl, type FlightInfo } from '../../lib/flights';
-import { landsNextDay, tripPlaces } from '../../lib/logic';
-import { locateLodging, mapUrl, type LatLng, type Provider } from '../../lib/maps';
+import { airlineOf, airportName, flightSearchUrl, type FlightInfo } from '../../lib/flights';
+import { FlightCard } from './FlightCard';
+import { tripPlaces } from '../../lib/logic';
+import { locateLodging, type LatLng, type Provider } from '../../lib/maps';
 
 /** 送出表單：處理中先鎖住按鈕，成功就關閉，失敗留著內容並顯示原因。 */
 function useSubmit(onDone: () => void) {
@@ -121,6 +122,12 @@ function FlightForm({ flight, cost: oldCost, direction, trip, onClose }: FlightF
   const [departAirport, setDepartAirport] = useState(flight?.airport ?? '');
   const [arriveTime, setArriveTime] = useState(flight?.arrive_time?.slice(0, 5) ?? '');
   const [arriveAirport, setArriveAirport] = useState(flight?.arrive_airport ?? '');
+  const [depCode, setDepCode] = useState(flight?.dep_code ?? '');
+  const [arrCode, setArrCode] = useState(flight?.arr_code ?? '');
+  const [depTerminal, setDepTerminal] = useState(flight?.dep_terminal ?? '');
+  const [arrTerminal, setArrTerminal] = useState(flight?.arr_terminal ?? '');
+  const [airline, setAirline] = useState(flight?.airline ?? '');
+  const [extras, setExtras] = useState(flight?.extras ?? '');
   const [provider, setProvider] = useState<Provider>(flight?.map_provider ?? 'google');
   const { busy, message, run } = useSubmit(onClose);
   const [looking, setLooking] = useState(false);
@@ -131,6 +138,8 @@ function FlightForm({ flight, cost: oldCost, direction, trip, onClose }: FlightF
     setFound([]);
     setDepartAirport(airportName(f.dep));
     setArriveAirport(airportName(f.arr));
+    setDepCode(f.dep);
+    setArrCode(f.arr);
     setDepartTime(f.dep_time ?? '');
     setArriveTime(f.arr_time ?? '');
     setLookupNote(f.estimated ? '已用這班飛機今天的班表填入，請對照機票確認，空的時間要自己填。' : '已填入表定時間，請對照機票確認。');
@@ -156,6 +165,8 @@ function FlightForm({ flight, cost: oldCost, direction, trip, onClose }: FlightF
     const saved = await save.mutateAsync({
       id, trip_id: trip.id, direction, flight_no: no, flight_date: date || null, map_provider: provider,
       flight_time: departTime || null, airport: departAirport, arrive_time: arriveTime || null, arrive_airport: arriveAirport,
+      dep_code: depCode.trim().toUpperCase(), arr_code: arrCode.trim().toUpperCase(), dep_terminal: depTerminal.trim(), arr_terminal: arrTerminal.trim(),
+      airline: airline.trim(), extras: extras.trim(),
     });
     setId(saved.id);
     await storeCost({ name: `${DIRECTION[direction]}機票 ${no}`, category: 'flight', flight_id: saved.id });
@@ -222,6 +233,28 @@ function FlightForm({ flight, cost: oldCost, direction, trip, onClose }: FlightF
             setProvider(link.provider);
           }}
         />
+        <div className="row">
+          <Field label="起飛機場代碼">
+            <input placeholder="例如：TPE" maxLength={3} value={depCode} onChange={(e) => setDepCode(e.target.value)} />
+          </Field>
+          <Field label="起飛航廈">
+            <input placeholder="例如：第二航廈" value={depTerminal} onChange={(e) => setDepTerminal(e.target.value)} />
+          </Field>
+        </div>
+        <div className="row">
+          <Field label="降落機場代碼">
+            <input placeholder="例如：KIX" maxLength={3} value={arrCode} onChange={(e) => setArrCode(e.target.value)} />
+          </Field>
+          <Field label="降落航廈">
+            <input placeholder="例如：第一航廈" value={arrTerminal} onChange={(e) => setArrTerminal(e.target.value)} />
+          </Field>
+        </div>
+        <Field label="航空公司">
+          <input placeholder={airlineOf(no) || '例如：長榮航空'} value={airline} onChange={(e) => setAirline(e.target.value)} />
+        </Field>
+        <Field label="其他資訊（一行一項，會變成小標籤）">
+          <textarea rows={3} placeholder={'06:20 二航櫃檯集合\n座位 12C\n託運 20kg'} value={extras} onChange={(e) => setExtras(e.target.value)} />
+        </Field>
         <ProviderSelect value={provider} onChange={setProvider} />
         {cost.fields}
         <p className="hint">來回票只要在其中一程填總金額。</p>
@@ -337,44 +370,7 @@ export default function NoticeTab({ trip }: { trip: Trip }) {
         <div className="flights">
           {(Object.keys(DIRECTION) as Direction[]).map((d) => {
             const f = flightOf(d);
-            return (
-              <article key={d} className="card">
-                <h4>{DIRECTION[d]}</h4>
-                {f && (
-                  <>
-                    <p>
-                      <strong>{f.flight_no}</strong>
-                    </p>
-                    <p>
-                      {f.flight_date && dayjs(f.flight_date).format('YYYY/M/D')}
-                    </p>
-                    {[
-                      { what: '起飛', time: f.flight_time, airport: f.airport, next: false },
-                      { what: '降落', time: f.arrive_time, airport: f.arrive_airport, next: landsNextDay(f) },
-                    ].map(
-                      (end) =>
-                        (end.time || end.airport) && (
-                          <p key={end.what}>
-                            {end.what} {end.time?.slice(0, 5)}
-                            {end.next && '（隔天）'}{' '}
-                            {end.airport && (
-                              <a className="airport" href={mapUrl(f.map_provider, end.airport)} target="_blank" rel="noopener">
-                                {end.airport}
-                              </a>
-                            )}
-                          </p>
-                        ),
-                    )}
-                    {price(costOf('flight_id', f.id))}
-                  </>
-                )}
-                <div className="row">
-                  <button className="btn-text" onClick={() => setDirection(d)}>
-                    {f ? '編輯' : '填寫航班'}
-                  </button>
-                </div>
-              </article>
-            );
+            return <FlightCard key={d} direction={d} flight={f} cost={costOf('flight_id', f?.id)} onEdit={() => setDirection(d)} />;
           })}
         </div>
       </section>

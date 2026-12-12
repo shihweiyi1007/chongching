@@ -40,6 +40,7 @@ export interface Item {
   stay_minutes: number;
   description: string;
   tip: string;
+  website: string;
   rating: number | null;
 }
 
@@ -102,6 +103,12 @@ export interface Flight {
   airport: string;
   arrive_time: string | null;
   arrive_airport: string;
+  dep_code: string; // IATA 代碼，例如 TPE
+  arr_code: string;
+  dep_terminal: string;
+  arr_terminal: string;
+  airline: string;
+  extras: string; // 一行一項
   map_provider: Provider;
 }
 

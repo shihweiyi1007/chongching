@@ -4,7 +4,7 @@
 
 ## 第一次設定
 
-1. 在 [Supabase](https://supabase.com) 建立專案，到 SQL Editor 依序貼上 `supabase/schema.sql`、`supabase/map-links.sql`、`supabase/upgrade-2.sql`、`supabase/upgrade-3.sql` 和 `supabase/upgrade-4.sql` 全文，各執行一次。
+1. 在 [Supabase](https://supabase.com) 建立專案，到 SQL Editor 依序貼上 `supabase/schema.sql`、`supabase/map-links.sql`、`supabase/upgrade-2.sql`、`supabase/upgrade-3.sql`、`supabase/upgrade-4.sql` 和 `supabase/upgrade-5.sql` 全文，各執行一次。
 2. 把專案的 Project URL 與 anon public key 填進 `src/config.ts`（不要放 service_role key）。
 3. GitHub repo → Settings → Pages → Source 選 **Deploy from a branch**，分支選 `gh-pages`、資料夾選 `/ (root)`。之後每次推上 `main`，GitHub Actions 會自動建置並更新 `gh-pages`。
 

@@ -1,9 +1,10 @@
 import dayjs from 'dayjs';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { DeleteButton, EmptyState, LoadError, Loading, MapLink, StarRating, Sticker } from '../../components/ui';
-import { lodgingMapName, useRemove, useRows, useSave, useShiftTimes, type Flight, type Item, type Lodging, type Transport, type Trip } from '../../lib/api';
+import { EmptyState, LoadError, Loading, StarRating, Sticker } from '../../components/ui';
+import { lodgingMapName, useRows, useSave, useShiftTimes, type Flight, type Item, type Lodging, type Transport, type Trip } from '../../lib/api';
 import { areaName, clock, flightClock, groupOverlaps, legAfter, legTimes, nextStart, reflow, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
-import type { LatLng } from '../../lib/maps';
+import { mapUrl, type LatLng } from '../../lib/maps';
+import { LineIcon } from '../../components/LineIcon';
 import { MODES } from '../../lib/routes';
 import { ITEM_CATEGORIES } from './categories';
 import { DayMap, WeatherStrip, type Stop } from './DayOverview';
@@ -88,7 +89,6 @@ interface CardProps {
 function ItemCard({ item, lodgings, places, focused, onEdit }: CardProps) {
   const ref = useRef<HTMLElement>(null);
   const save = useSave('itinerary_items');
-  const remove = useRemove('itinerary_items');
   const kind = ITEM_CATEGORIES[item.category];
   const stay = lodgings.find((l) => l.id === item.lodging_id);
   // Google 只靠名稱搜尋，加上城市才不會跳到別處的同名地點
@@ -101,18 +101,43 @@ function ItemCard({ item, lodgings, places, focused, onEdit }: CardProps) {
   return (
     <article ref={ref} className={`card item${focused ? ' flash' : ''}`} style={{ backgroundColor: kind.tint }}>
       <button type="button" className="item-main" aria-label={`編輯 ${titleOf(item)}`} onClick={() => onEdit(item)}>
-        <Sticker name={kind.sticker} size={56} />
-        <time>{item.start_time.slice(0, 5)}</time>
-        <h3>{titleOf(item)}</h3>
-        {item.nickname && <p className="hint">{item.place_name}</p>}
-        {item.stay_minutes > 0 && <p className="hint">預計停留 {stayText(item.stay_minutes)}</p>}
-        {item.description && <p>{item.description}</p>}
-        {item.tip && <p className="tip">Tip：{item.tip}</p>}
+        <span className="item-head">
+          <span className="item-pic">
+            <Sticker name={kind.sticker} size={48} />
+            <small>{kind.label}</small>
+          </span>
+          <span>
+            <time>{item.start_time.slice(0, 5)}</time>
+            <h3>{titleOf(item)}</h3>
+            {item.nickname && <span className="hint">{item.place_name}</span>}
+          </span>
+        </span>
+        <span className="item-info">
+          <span>
+            <span className="label">
+              <LineIcon name="note" size={18} /> 資料
+            </span>
+            {item.description ? <span className="text">{item.description}</span> : <span className="empty">點這裡寫下找到的資料</span>}
+          </span>
+          <span>
+            <span className="label">
+              <LineIcon name="bulb" size={18} /> Tip
+            </span>
+            {item.tip ? <span className="text">{item.tip}</span> : <span className="empty">寫個小提醒</span>}
+          </span>
+        </span>
       </button>
       <StarRating value={save.isPending ? (save.variables.rating ?? null) : item.rating} onChange={(rating) => save.mutate({ id: item.id, rating })} />
-      <div className="row between">
-        <MapLink provider={item.map_provider} name={mapName} pos={posOf(item)} />
-        <DeleteButton what={titleOf(item)} onConfirm={() => remove.mutateAsync(item.id)} />
+      <div className="item-foot">
+        <a href={mapUrl(item.map_provider, mapName, posOf(item))} target="_blank" rel="noopener">
+          <LineIcon name="pin" /> 地圖
+        </a>
+        <a href={item.website || `https://www.google.com/search?q=${encodeURIComponent(`${item.place_name} 官方網站`)}`} target="_blank" rel="noopener">
+          <LineIcon name="globe" /> {item.website ? '官方網站' : '找官網'}
+        </a>
+        <span className="stay" aria-label="預計停留">
+          <LineIcon name="clock" /> {stayText(item.stay_minutes) || '—'}
+        </span>
       </div>
     </article>
   );
