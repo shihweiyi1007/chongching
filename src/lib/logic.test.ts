@@ -145,3 +145,18 @@ describe('航班卡片', async () => {
     expect(airlineOf('IT213')).toBe('台灣虎航');
   });
 });
+
+describe('照片名稱比對', async () => {
+  const { sameName } = await import('./photos');
+  it('繁簡日漢字和括號註解都算同一個', () => {
+    expect(sameName('大阪城', '大阪城')).toBe(true);
+    expect(sameName('黒門市場', '黑門市場')).toBe(true);
+    expect(sameName('东大寺', '東大寺')).toBe(true);
+    expect(sameName('羅漢寺 (重慶市)', '洪崖洞')).toBe(false);
+    expect(sameName('大阪府', '大阪城')).toBe(false);
+    expect(sameName('道頓堀', '一蘭拉麵 道頓堀店')).toBe(false);
+    expect(sameName('大阪城公園車站', '大阪城')).toBe(false);
+    expect(sameName('Tokyo Skytree', '東京晴空塔')).toBe(false);
+    expect(sameName('東京晴空塔', '晴空塔')).toBe(true);
+  });
+});

@@ -41,6 +41,8 @@ export interface Item {
   description: string;
   tip: string;
   website: string;
+  photo_url: string; // 選填
+  photo_credit: string; // 作者／授權
   rating: number | null;
 }
 

@@ -102,10 +102,19 @@ function ItemCard({ item, lodgings, places, focused, onEdit }: CardProps) {
     <article ref={ref} className={`card item${focused ? ' flash' : ''}`} style={{ backgroundColor: kind.tint }}>
       <button type="button" className="item-main" aria-label={`編輯 ${titleOf(item)}`} onClick={() => onEdit(item)}>
         <span className="item-head">
-          <span className="item-pic">
-            <Sticker name={kind.sticker} size={48} />
-            <small>{kind.label}</small>
-          </span>
+          {item.photo_url ? (
+            <span className="item-pic photo">
+              <img src={item.photo_url} alt="" loading="lazy" />
+              <span className="badge">
+                <Sticker name={kind.sticker} size={30} />
+              </span>
+            </span>
+          ) : (
+            <span className="item-pic">
+              <Sticker name={kind.sticker} size={48} />
+              <small>{kind.label}</small>
+            </span>
+          )}
           <span>
             <time>{item.start_time.slice(0, 5)}</time>
             <h3>{titleOf(item)}</h3>
@@ -128,6 +137,7 @@ function ItemCard({ item, lodgings, places, focused, onEdit }: CardProps) {
         </span>
       </button>
       <StarRating value={save.isPending ? (save.variables.rating ?? null) : item.rating} onChange={(rating) => save.mutate({ id: item.id, rating })} />
+      {item.photo_credit && <p className="photo-credit" title={item.photo_credit}>照片：{item.photo_credit}</p>}
       <div className="item-foot">
         <a href={mapUrl(item.map_provider, mapName, posOf(item))} target="_blank" rel="noopener">
           <LineIcon name="pin" /> 地圖

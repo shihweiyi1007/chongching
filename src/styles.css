@@ -307,3 +307,18 @@ a[href^='tel:'], .airport { display: inline-block; padding: 8px 0; }
 .todo-heading { margin: 8px 0 10px; font-size: 16px; color: var(--soft); }
 .todo-all { margin: 0 0 16px; text-align: center; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .todo-check svg { animation: none; } }
+
+/* 行程照片 */
+.item-pic.photo { position: relative; overflow: visible; background: #fff; }
+.item-pic.photo > img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.item-pic .badge { position: absolute; right: -10px; bottom: -10px; display: grid; place-items: center; width: 38px; height: 38px; background: #fff; border: 2px solid var(--ink); border-radius: 50%; }
+.photo-credit { margin: 2px 0 0; font-size: 11px; color: #a3948a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.photo-picker .row { flex-wrap: wrap; }
+.photo-chosen { margin: 6px 0 8px; }
+.photo-chosen img { display: block; width: 100%; max-height: 220px; object-fit: cover; border: var(--line); border-radius: 14px; }
+.photo-chosen figcaption { margin-top: 4px; font-size: 12px; color: var(--soft); }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px; }
+.photo-grid button { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; background: #fff; border: var(--line); border-radius: 12px; }
+.photo-grid button[aria-pressed='true'] { outline: 4px solid var(--accent); }
+.photo-grid img { width: 100%; height: 100%; object-fit: cover; }
+.photo-grid small { position: absolute; left: 4px; top: 4px; padding: 0 6px; font-size: 11px; background: var(--accent); border: 1.5px solid var(--ink); border-radius: 999px; }

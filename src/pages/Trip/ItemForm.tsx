@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PhotoPicker } from '../../components/PhotoPicker';
 import { PlacePicker } from '../../components/PlacePicker';
 import { DaySelect, DeleteButton, Field, Modal, ProviderSelect, StarRating, Sticker } from '../../components/ui';
 import { useRemove, useRows, useSave, type Item, type ItemCategory, type Lodging } from '../../lib/api';
@@ -22,6 +23,7 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
   const save = useSave('itinerary_items');
   const remove = useRemove('itinerary_items');
   const [website, setWebsite] = useState(item?.website ?? '');
+  const [photo, setPhoto] = useState({ url: item?.photo_url ?? '', credit: item?.photo_credit ?? '' });
   const lodgings = useRows('lodgings', tripId).data ?? [];
   const flights = useRows('flights', tripId).data ?? [];
   const [category, setCategory] = useState<ItemCategory>(item?.category ?? 'sight');
@@ -72,7 +74,7 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
     save.mutate(
       {
         id: item?.id, trip_id: tripId, day_date: day, start_time: time, category, lodging_id: lodgingId, nickname, place_name: name, map_provider: provider,
-        lat: at?.[0] ?? null, lng: at?.[1] ?? null, stay_minutes: Number(stay), description, tip, rating, website: website.trim(),
+        lat: at?.[0] ?? null, lng: at?.[1] ?? null, stay_minutes: Number(stay), description, tip, rating, website: website.trim(), photo_url: photo.url, photo_credit: photo.credit,
       },
       {
         onSuccess: (saved) => {
@@ -159,6 +161,7 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
         <Field label="Tip（小提醒）">
           <textarea rows={2} placeholder="例如：早點到、記得帶零錢" value={tip} onChange={(e) => setTip(e.target.value)} />
         </Field>
+        <PhotoPicker tripId={tripId} name={name} pos={pos} url={photo.url} credit={photo.credit} onChange={(url, credit) => setPhoto({ url, credit })} />
         <Field label="官方網站（選填）">
           <input type="url" inputMode="url" placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} />
         </Field>
