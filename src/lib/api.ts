@@ -123,6 +123,24 @@ export interface Transport {
   flight_id: string | null; // 飛機：照這個航班的起飛、降落時間
   minutes: number;
   auto: boolean; // false 表示分鐘數是自己填的
+  tip: string;
+  photos: string[]; // 時刻表、路線圖等照片的網址
+}
+
+export type WishKind = Extract<ItemCategory, 'sight' | 'food' | 'shopping'>;
+
+/** 想去清單：每天各自一份，排進行程後 item_id 指向那筆行程。 */
+export interface Wish {
+  id: string;
+  trip_id: string;
+  day_date: string;
+  kind: WishKind;
+  name: string;
+  map_provider: Provider;
+  lat: number | null;
+  lng: number | null;
+  intro: string;
+  item_id: string | null;
 }
 
 export interface Note {
@@ -142,6 +160,7 @@ export interface Tables {
   flights: Flight;
   notes: Note;
   transports: Transport;
+  wishes: Wish;
 }
 
 export interface TripWithStats extends Trip {

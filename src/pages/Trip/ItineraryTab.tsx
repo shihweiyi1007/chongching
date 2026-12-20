@@ -5,12 +5,14 @@ import { lodgingMapName, useRows, useSave, useShiftTimes, type Flight, type Item
 import { areaName, clock, flightClock, groupOverlaps, legAfter, legTimes, nextStart, reflow, placesOn, toMinutes, tripDays, tripPlaces, type TripPlace } from '../../lib/logic';
 import { mapUrl, type LatLng } from '../../lib/maps';
 import { LineIcon } from '../../components/LineIcon';
+import { PhotoViewer } from '../../components/PhotoAlbum';
 import { MODES } from '../../lib/routes';
 import { ITEM_CATEGORIES } from './categories';
 import { DayMap, WeatherStrip, type Stop } from './DayOverview';
 import DayTitle from './DayTitle';
 import ItemForm from './ItemForm';
 import TransportForm from './TransportForm';
+import WishList from './WishList';
 import { Vehicle } from './Vehicle';
 
 const posOf = (p: { lat: number | null; lng: number | null }): LatLng | null =>
@@ -58,11 +60,15 @@ function useReflow(items?: Item[], legs?: TimedLeg[]) {
 
 function LegRow({ from, leg, onEdit }: { from: Item; leg: TimedLeg; onEdit: () => void }) {
   const { depart, arrive } = legTimes(from, leg);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const photos = leg.photos ?? [];
+  const shown = photos.length > 4 ? photos.slice(0, 3) : photos;
   return (
     <li className="leg">
       <span className="tick">{clock(depart)}</span>
       <span className="tick end">{clock(arrive % 1440)}</span>
-      <button type="button" className="leg-card" aria-label={`編輯交通：${MODES[leg.mode]} ${arrive - depart} 分鐘`} onClick={onEdit}>
+      <div className="leg-card">
+      <button type="button" className="leg-main" aria-label={`編輯交通：${MODES[leg.mode]} ${arrive - depart} 分鐘`} onClick={onEdit}>
         <span className="track" aria-hidden="true">
           <span className="runner">
             <Vehicle mode={leg.mode} size={48} moving />
@@ -74,6 +80,32 @@ function LegRow({ from, leg, onEdit }: { from: Item; leg: TimedLeg; onEdit: () =
           {leg.mode !== 'plane' && !leg.auto && <small className="hint">（自己填的）</small>}
         </span>
       </button>
+      {leg.tip && (
+        <p className="leg-tip">
+          <LineIcon name="bulb" size={18} />
+          <span>{leg.tip}</span>
+        </p>
+      )}
+      {photos.length > 0 && (
+        <ul className="leg-photos" aria-label="交通照片">
+          {shown.map((url, i) => (
+            <li key={url}>
+              <button type="button" aria-label={`看第 ${i + 1} 張照片`} onClick={() => setViewing(i)}>
+                <img src={url} alt="" loading="lazy" />
+              </button>
+            </li>
+          ))}
+          {shown.length < photos.length && (
+            <li>
+              <button type="button" className="more" aria-label={`看全部 ${photos.length} 張照片`} onClick={() => setViewing(shown.length)}>
+                +{photos.length - shown.length}
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+      </div>
+      {viewing != null && <PhotoViewer photos={photos} start={viewing} onClose={() => setViewing(null)} />}
     </li>
   );
 }
@@ -196,6 +228,8 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
   useReflow(data, legs);
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [wishOpen, setWishOpen] = useState(false);
+  const { data: wishes = [] } = useRows('wishes', trip.id);
 
   if (error) return <LoadError error={error} />;
   if (!data) return <Loading />;
@@ -265,9 +299,33 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
       ) : (
         <EmptyState sticker="run">這天還沒有行程。</EmptyState>
       )}
-      <button className="btn primary add-item" onClick={() => open('new')}>
-        ＋ 新增行程
-      </button>
+      <div className="add-bar">
+        <button className="btn wish-btn" onClick={() => setWishOpen(true)}>
+          <Sticker name="heart" size={28} /> 想去清單
+          {(() => {
+            const left = wishes.filter((w) => w.day_date === day && !data.some((i) => i.id === w.item_id)).length;
+            return left > 0 && <span className="count" aria-label={`${left} 個還沒排`}>{left}</span>;
+          })()}
+        </button>
+        <button className="btn primary" onClick={() => open('new')}>
+          ＋ 新增行程
+        </button>
+      </div>
+
+      {wishOpen && (
+        <WishList
+          tripId={trip.id}
+          day={day}
+          number={days.indexOf(day) + 1}
+          items={items}
+          center={home ?? stops[0]?.pos ?? null}
+          onClose={() => setWishOpen(false)}
+          onScheduled={(saved) => {
+            onDay(saved.day_date);
+            setFocusId(saved.id);
+          }}
+        />
+      )}
 
       {editing && (
         <ItemForm

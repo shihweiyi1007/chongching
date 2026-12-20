@@ -4,7 +4,7 @@ import type { LatLng } from '../lib/maps';
 import { findPhotos, type Photo } from '../lib/photos';
 
 /** 縮到 1200px 寬的 JPEG 再上傳，手機原圖太大。 */
-async function shrink(file: File): Promise<File> {
+export async function shrink(file: File): Promise<File> {
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) return file;
   const scale = Math.min(1, 1200 / bitmap.width);

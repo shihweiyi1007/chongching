@@ -165,7 +165,11 @@ input:not([type='checkbox']), select, textarea {
 .day-tabs button { flex: none; min-width: 66px; padding: 6px 12px; background: var(--card); border: var(--line); border-radius: 16px; line-height: 1.25; }
 .day-tabs button[aria-pressed='true'] { background: var(--accent); }
 .day-tabs small { display: block; }
-.add-item { display: flex; width: fit-content; margin: 14px 0 14px auto; box-shadow: 0 3px 0 var(--ink); position: sticky; bottom: calc(var(--tabbar) + 10px); z-index: 5; }
+.add-bar { position: sticky; bottom: calc(var(--tabbar) + 10px); z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.add-bar .btn { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 50px; box-shadow: 0 3px 0 var(--ink); white-space: nowrap; }
+.wish-btn { position: relative; background: #ffe0e6; }
+.wish-btn .sticker { margin: -6px 0; }
+.wish-btn .count { position: absolute; top: -10px; right: -6px; min-width: 26px; height: 26px; padding: 0 6px; font-size: 14px; line-height: 22px; text-align: center; background: var(--accent); border: 2px solid var(--ink); border-radius: 999px; }
 .timeline > li { position: relative; padding: 0 0 18px 62px; }
 .timeline > li::before { content: ''; position: absolute; left: 50px; top: 0; bottom: 0; border-left: 3px dashed var(--ink); }
 .timeline > li::after { content: ''; position: absolute; left: 44px; top: 16px; width: 15px; height: 15px; background: var(--accent); border: var(--line); border-radius: 50%; }
@@ -195,7 +199,14 @@ input:not([type='checkbox']), select, textarea {
 .timeline > li.leg::after { background: #fff; }
 .leg .tick.end { top: auto; bottom: 22px; }
 .leg .tick.end::after { content: ''; position: absolute; left: 44px; top: 4px; width: 15px; height: 15px; background: #fff; border: var(--line); border-radius: 50%; }
-.leg-card { display: grid; gap: 4px; width: 100%; min-height: 104px; padding: 8px 12px; text-align: left; background: none; border: 2px dashed var(--soft); border-radius: 16px; }
+.leg-card { min-height: 104px; padding: 8px 12px; border: 2px dashed var(--soft); border-radius: 16px; }
+.leg-main { display: grid; gap: 4px; width: 100%; padding: 0; text-align: left; background: none; border: 0; }
+.leg-tip { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; padding: 6px 10px; font-size: 14px; background: var(--note); border: 2px solid var(--ink); border-radius: 4px 14px 12px 14px / 12px 6px 14px 10px; white-space: pre-line; overflow-wrap: anywhere; }
+.leg-tip .line-icon { margin-top: 1px; }
+.leg-photos { display: flex; gap: 8px; margin: 8px 0 2px; padding: 0; list-style: none; }
+.leg-photos button { display: block; width: 56px; height: 56px; padding: 0; overflow: hidden; background: #fff; border: 2px solid var(--ink); border-radius: 10px 14px 9px 13px; }
+.leg-photos img { width: 100%; height: 100%; object-fit: cover; }
+.leg-photos .more { font-weight: 700; font-size: 16px; background: var(--note); }
 .track { position: relative; display: block; height: 48px; overflow: hidden; }
 .runner { position: absolute; top: 2px; left: 0; animation: stroll 7s linear infinite; }
 @keyframes stroll { from { left: 0; } to { left: calc(100% - 48px); } }
@@ -322,3 +333,37 @@ a[href^='tel:'], .airport { display: inline-block; padding: 8px 0; }
 .photo-grid button[aria-pressed='true'] { outline: 4px solid var(--accent); }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; }
 .photo-grid small { position: absolute; left: 4px; top: 4px; padding: 0 6px; font-size: 11px; background: var(--accent); border: 1.5px solid var(--ink); border-radius: 999px; }
+
+/* 多張照片 */
+.album-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 4px 0 8px; padding: 0; list-style: none; }
+.album-edit li { position: relative; aspect-ratio: 1; }
+.album-edit img { width: 100%; height: 100%; object-fit: cover; border: var(--line); border-radius: 12px; }
+.album-edit button { position: absolute; top: -8px; right: -8px; width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1; background: #fff; border: 2px solid var(--ink); border-radius: 50%; }
+.modal.viewer { padding: 44px 12px 12px; }
+.viewer img { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; object-fit: contain; border: var(--line); border-radius: 12px; background: #fff; }
+.viewer-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 10px; font-weight: 700; }
+.viewer-nav .btn { min-width: 48px; font-size: 22px; }
+
+/* 想去清單 */
+.wish-top { display: flex; align-items: center; gap: 10px; margin: 0 30px 12px 0; }
+.wish-top h2 { margin: 0; }
+.wish-top h2 small { font-size: 14px; font-weight: 400; color: var(--soft); }
+.wish-top .hint { margin: 2px 0 0; }
+.wish-add { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.wish-add button { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; font-size: 14px; border: var(--line); border-radius: 16px 12px 18px 14px / 14px 18px 12px 16px; box-shadow: 0 3px 0 var(--ink); }
+.wish-add button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.wish-group h3 { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; font-size: 17px; }
+.wish-group h3 small { padding: 0 8px; font-size: 13px; background: #fff; border: 2px solid var(--ink); border-radius: 999px; }
+.wish-group ul { display: grid; gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.wish { overflow: hidden; border: var(--line); border-radius: 6px 18px 14px 20px / 18px 8px 20px 12px; box-shadow: 0 3px 0 var(--ink); }
+.wish.placed { background: #f1ebe3; box-shadow: none; }
+.wish-main { display: grid; gap: 4px; width: 100%; padding: 10px 12px; text-align: left; background: none; border: 0; }
+.wish-main strong { font-size: 17px; overflow-wrap: anywhere; }
+.wish-main .text { font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.wish-main .empty { font-size: 13px; color: #b3a497; }
+.wish.placed .wish-main strong { color: var(--soft); }
+.wish-foot { display: flex; border-top: 2px dashed var(--ink); }
+.wish-foot > * { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 42px; padding: 4px; font-size: 14px; color: var(--ink); text-decoration: none; white-space: nowrap; background: rgb(255 255 255 / 0.5); border: 0; }
+.wish-foot > * + * { border-left: 2px dashed #cbbcae; }
+.wish-plan { font-weight: 700; background: var(--accent) !important; }
+.wish-done { color: var(--soft) !important; }

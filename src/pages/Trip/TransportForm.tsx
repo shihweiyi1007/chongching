@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Credits } from '../../components/Credits';
+import { PhotoAlbumField } from '../../components/PhotoAlbum';
 import { DeleteButton, Field, Modal, ProviderSelect } from '../../components/ui';
 import { useRemove, useRows, useSave, type Item } from '../../lib/api';
 import { ceil15, clock, flightClock, landsNextDay, legTimes } from '../../lib/logic';
@@ -26,6 +27,9 @@ export default function TransportForm({ from, to, leg, onClose }: Props) {
   const [auto, setAuto] = useState(leg?.auto ?? true);
   const [provider, setProvider] = useState<Provider>(from.map_provider);
   const [note, setNote] = useState('');
+  const [tip, setTip] = useState(leg?.tip ?? '');
+  const [photos, setPhotos] = useState<string[]>(leg?.photos ?? []);
+  const [uploading, setUploading] = useState(false);
   const asked = useRef(0); // 連續換交通工具時，只用最後一次的結果
   const { data: flights = [] } = useRows('flights', from.trip_id);
   // 預設選當天起飛的航班
@@ -66,10 +70,11 @@ export default function TransportForm({ from, to, leg, onClose }: Props) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    const extra = { id: leg?.id, trip_id: from.trip_id, from_item: from.id, to_item: to.id, tip: tip.trim(), photos };
     save.mutate(
       plane
-        ? { id: leg?.id, trip_id: from.trip_id, from_item: from.id, to_item: to.id, mode: 'plane', flight_id: flight!.id, minutes: fixed!.arrive - fixed!.depart, auto: true }
-        : { id: leg?.id, trip_id: from.trip_id, from_item: from.id, to_item: to.id, mode: mode!, flight_id: null, minutes: Number(minutes), auto },
+        ? { ...extra, mode: 'plane', flight_id: flight!.id, minutes: fixed!.arrive - fixed!.depart, auto: true }
+        : { ...extra, mode: mode!, flight_id: null, minutes: Number(minutes), auto },
       { onSuccess: onClose },
     );
   };
@@ -166,13 +171,21 @@ export default function TransportForm({ from, to, leg, onClose }: Props) {
             {provider === 'naver' && <p className="hint field">Naver 會打開手機上的 Naver 地圖 App。</p>}
           </>
         )}
+        {mode && (
+          <>
+            <Field label="Tip（小提醒）">
+              <textarea rows={2} placeholder="例如：搭 3 號出口那台、先買好 IC 卡" value={tip} onChange={(e) => setTip(e.target.value)} />
+            </Field>
+            <PhotoAlbumField tripId={from.trip_id} label="照片（時刻表、路線圖、車票…，可以多張）" photos={photos} onChange={setPhotos} onBusy={setUploading} />
+          </>
+        )}
         {leg && (
           <div className="row end field">
             <DeleteButton what="這段交通" onConfirm={() => remove.mutateAsync(leg.id)} />
           </div>
         )}
         <Credits />
-        <button className="btn primary" disabled={!canSave || save.isPending}>
+        <button className="btn primary" disabled={!canSave || uploading || save.isPending}>
           儲存
         </button>
       </form>
