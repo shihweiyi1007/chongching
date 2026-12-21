@@ -228,34 +228,65 @@ export function useShiftTimes() {
   });
 }
 
-// 刪掉這些資料時，底下的 shopping 圖片檔也要一起刪
-const IMAGE_OWNER: Partial<Record<keyof Tables, string>> = {
-  trips: 'trip_id',
-  shopping_categories: 'category_id',
-  shopping_items: 'id',
-};
+/**
+ * 新增兩個行程之間的交通。一個行程只能有一筆出發的交通；中間插入或移動行程後，
+ * 舊的那筆不會顯示但還在，所以直接用新的取代。
+ */
+export function useAddTransport() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (draft: Omit<Transport, 'id'>) => {
+      const { error } = await supabase.from('transports').upsert(draft, { onConflict: 'from_item' });
+      if (error) throw error;
+    },
+    onSuccess: refresh,
+  });
+}
+
+/** 刪掉這筆資料時，會跟著消失的圖片檔（含連帶刪除的資料）。 */
+async function filesOf(table: keyof Tables, id: string): Promise<string[]> {
+  const read = async (from: keyof Tables, column: string, filter: string): Promise<any[]> => {
+    const { data, error } = await supabase.from(from).select(column).or(filter);
+    if (error) throw error;
+    return (data as any[]).map((row) => row[column]);
+  };
+  const shopping = (filter: string) => read('shopping_items', 'image_path', filter);
+  const stops = async (filter: string) => ownPaths(await read('itinerary_items', 'photo_url', filter));
+  const legs = async (filter: string) => ownPaths((await read('transports', 'photos', filter)).flat());
+  const jobs: Partial<Record<keyof Tables, () => Promise<string[]>[]>> = {
+    trips: () => [shopping(`trip_id.eq.${id}`), stops(`trip_id.eq.${id}`), legs(`trip_id.eq.${id}`)],
+    shopping_categories: () => [shopping(`category_id.eq.${id}`)],
+    shopping_items: () => [shopping(`id.eq.${id}`)],
+    itinerary_items: () => [stops(`id.eq.${id}`), legs(`from_item.eq.${id},to_item.eq.${id}`)],
+    flights: () => [legs(`flight_id.eq.${id}`)],
+    transports: () => [legs(`id.eq.${id}`)],
+  };
+  return (await Promise.all(jobs[table]?.() ?? [])).flat().filter(Boolean);
+}
 
 export function useRemove(table: keyof Tables) {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (id: string) => {
-      const owner = IMAGE_OWNER[table];
-      let images: string[] = [];
-      if (owner) {
-        const { data, error } = await supabase
-          .from('shopping_items')
-          .select('image_path')
-          .eq(owner, id)
-          .not('image_path', 'is', null);
-        if (error) throw error;
-        images = data.map((row: any) => row.image_path as string);
-      }
+      const files = await filesOf(table, id);
       const { error } = await supabase.from(table).delete().eq('id', id);
       if (error) throw error;
-      if (images.length) await supabase.storage.from(BUCKET).remove(images);
+      if (files.length) await supabase.storage.from(BUCKET).remove(files);
     },
     onSuccess: refresh,
   });
+}
+
+/** 只挑出自己上傳的照片，換成儲存空間裡的路徑；維基百科的照片不歸我們管。 */
+function ownPaths(urls: string[]): string[] {
+  const prefix = imageUrl('');
+  return urls.filter((url) => url?.startsWith(prefix)).map((url) => url.slice(prefix.length));
+}
+
+/** 刪掉不再使用的上傳照片。刪不掉只是多佔一點空間，不用打擾使用者。 */
+export function dropPhotos(urls: string[]) {
+  const paths = ownPaths(urls);
+  if (paths.length) supabase.storage.from(BUCKET).remove(paths).catch(() => {});
 }
 
 export async function uploadImage(tripId: string, file: File): Promise<string> {

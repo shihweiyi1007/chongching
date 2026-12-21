@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { PhotoPicker } from '../../components/PhotoPicker';
 import { PlacePicker } from '../../components/PlacePicker';
 import { DaySelect, DeleteButton, Field, Modal, ProviderSelect, StarRating, Sticker } from '../../components/ui';
-import { useRemove, useRows, useSave, type Item, type ItemCategory, type Lodging } from '../../lib/api';
+import { dropPhotos, useRemove, useRows, useSave, type Item, type ItemCategory, type Lodging } from '../../lib/api';
 import { flightEnds } from '../../lib/logic';
 import { locate, locateLodging, type LatLng, type Provider } from '../../lib/maps';
 import { ITEM_CATEGORIES } from './categories';
@@ -24,6 +24,11 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
   const remove = useRemove('itinerary_items');
   const [website, setWebsite] = useState(item?.website ?? '');
   const [photo, setPhoto] = useState({ url: item?.photo_url ?? '', credit: item?.photo_credit ?? '' });
+  const seen = useRef(new Set([photo.url])); // 這次表單出現過的照片，關掉時清掉沒用到的
+  const cancel = () => {
+    if (!busy) dropPhotos([...seen.current].filter((url) => url !== item?.photo_url));
+    onClose();
+  };
   const lodgings = useRows('lodgings', tripId).data ?? [];
   const flights = useRows('flights', tripId).data ?? [];
   const [category, setCategory] = useState<ItemCategory>(item?.category ?? 'sight');
@@ -78,6 +83,7 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
       },
       {
         onSuccess: (saved) => {
+          dropPhotos([...seen.current].filter((url) => url !== photo.url));
           onClose();
           onSaved(saved);
         },
@@ -87,7 +93,7 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
   };
 
   return (
-    <Modal title={item ? '編輯行程' : '新增行程'} onClose={onClose}>
+    <Modal title={item ? '編輯行程' : '新增行程'} onClose={cancel}>
       <form onSubmit={submit}>
         <div className="chips" role="group" aria-label="類別">
           {(Object.keys(ITEM_CATEGORIES) as ItemCategory[])
@@ -161,7 +167,10 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
         <Field label="Tip（小提醒）">
           <textarea rows={2} placeholder="例如：早點到、記得帶零錢" value={tip} onChange={(e) => setTip(e.target.value)} />
         </Field>
-        <PhotoPicker tripId={tripId} name={name} pos={pos} url={photo.url} credit={photo.credit} onChange={(url, credit) => setPhoto({ url, credit })} />
+        <PhotoPicker tripId={tripId} name={name} pos={pos} url={photo.url} credit={photo.credit} onChange={(url, credit) => {
+          seen.current.add(url);
+          setPhoto({ url, credit });
+        }} />
         <Field label="官方網站（選填）">
           <input type="url" inputMode="url" placeholder="https://" value={website} onChange={(e) => setWebsite(e.target.value)} />
         </Field>
@@ -175,7 +184,7 @@ export default function ItemForm({ item, tripId, days, day: initialDay, time: in
               what={item.nickname || item.place_name}
               onConfirm={async () => {
                 await remove.mutateAsync(item.id);
-                onClose();
+                cancel();
               }}
             />
           </div>

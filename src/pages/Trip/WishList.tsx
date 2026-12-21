@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { useState, type FormEvent } from 'react';
 import { LineIcon } from '../../components/LineIcon';
 import { PlacePicker } from '../../components/PlacePicker';
-import { DeleteButton, EmptyState, Field, Modal, ProviderSelect, Sticker } from '../../components/ui';
+import { DaySelect, DeleteButton, EmptyState, Field, Modal, ProviderSelect, Sticker } from '../../components/ui';
 import { useRemove, useRows, useSave, type Item, type Wish, type WishKind } from '../../lib/api';
 import { nextStart } from '../../lib/logic';
 import { locate, mapUrl, type LatLng, type Provider } from '../../lib/maps';
@@ -14,6 +14,7 @@ const posOf = (w: Wish): LatLng | null => (w.lat != null && w.lng != null ? [w.l
 
 interface Props {
   tripId: string;
+  days: string[];
   day: string;
   number: number; // 第幾天
   items: Item[]; // 這天的行程
@@ -23,7 +24,7 @@ interface Props {
 }
 
 /** 某一天的想去清單：想去但還沒排時間的景點、餐廳、購物。 */
-export default function WishList({ tripId, day, number, items, center, onClose, onScheduled }: Props) {
+export default function WishList({ tripId, days, day, number, items, center, onClose, onScheduled }: Props) {
   const { data: all = [] } = useRows('wishes', tripId);
   const { data: allItems = [] } = useRows('itinerary_items', tripId);
   const [editing, setEditing] = useState<Wish | WishKind | null>(null);
@@ -102,6 +103,7 @@ export default function WishList({ tripId, day, number, items, center, onClose, 
           wish={typeof editing === 'string' ? undefined : editing}
           kind={typeof editing === 'string' ? editing : editing.kind}
           tripId={tripId}
+          days={days}
           day={day}
           center={center}
           onClose={() => setEditing(null)}
@@ -127,14 +129,16 @@ interface FormProps {
   wish?: Wish;
   kind: WishKind;
   tripId: string;
+  days: string[];
   day: string;
   center: LatLng | null;
   onClose: () => void;
 }
 
-function WishForm({ wish, kind: initialKind, tripId, day, center, onClose }: FormProps) {
+function WishForm({ wish, kind: initialKind, tripId, days, day: initialDay, center, onClose }: FormProps) {
   const save = useSave('wishes');
   const remove = useRemove('wishes');
+  const [day, setDay] = useState(initialDay);
   const [kind, setKind] = useState(initialKind);
   const [name, setName] = useState(wish?.name ?? '');
   const [provider, setProvider] = useState<Provider>(wish?.map_provider ?? 'google');
@@ -149,7 +153,7 @@ function WishForm({ wish, kind: initialKind, tripId, day, center, onClose }: For
     const found = autoLocate && center ? await locate(name, center) : null;
     const at = found ?? pos;
     save.mutate(
-      { id: wish?.id, trip_id: tripId, day_date: wish?.day_date ?? day, kind, name: name.trim(), map_provider: provider, lat: at?.[0] ?? null, lng: at?.[1] ?? null, intro: intro.trim() },
+      { id: wish?.id, trip_id: tripId, day_date: day, kind, name: name.trim(), map_provider: provider, lat: at?.[0] ?? null, lng: at?.[1] ?? null, intro: intro.trim() },
       { onSuccess: onClose, onError: () => setBusy(false) },
     );
   };
@@ -180,6 +184,9 @@ function WishForm({ wish, kind: initialKind, tripId, day, center, onClose }: For
             setAutoLocate(false);
           }}
         />
+        <Field label="日期">
+          <DaySelect days={days} value={day} onChange={setDay} />
+        </Field>
         <ProviderSelect value={provider} onChange={setProvider} />
         <Field label="簡單介紹（選填）">
           <textarea rows={3} placeholder="例如：朋友推薦的拉麵、想買限定款" value={intro} onChange={(e) => setIntro(e.target.value)} />

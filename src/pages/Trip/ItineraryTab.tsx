@@ -315,6 +315,7 @@ export default function ItineraryTab({ trip, day: picked, onDay }: Props) {
       {wishOpen && (
         <WishList
           tripId={trip.id}
+          days={days}
           day={day}
           number={days.indexOf(day) + 1}
           items={items}

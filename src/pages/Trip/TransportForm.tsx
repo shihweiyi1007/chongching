@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Credits } from '../../components/Credits';
 import { PhotoAlbumField } from '../../components/PhotoAlbum';
 import { DeleteButton, Field, Modal, ProviderSelect } from '../../components/ui';
-import { useRemove, useRows, useSave, type Item } from '../../lib/api';
+import { dropPhotos, useAddTransport, useRemove, useRows, useSave, type Item } from '../../lib/api';
 import { ceil15, clock, flightClock, landsNextDay, legTimes } from '../../lib/logic';
 import { directionsUrl, PROVIDER_LABEL, type LatLng, type Provider } from '../../lib/maps';
 import { MODES, travelMinutes, type Mode } from '../../lib/routes';
@@ -21,7 +21,13 @@ interface Props {
 
 export default function TransportForm({ from, to, leg, onClose }: Props) {
   const save = useSave('transports');
+  const add = useAddTransport();
   const remove = useRemove('transports');
+  // 插入或移動行程前留下的交通，存檔時會被這段取代
+  const { data: legs = [] } = useRows('transports', from.trip_id);
+  const old = leg ? undefined : legs.find((l) => l.from_item === from.id && l.to_item !== to.id);
+  const { data: stops = [] } = useRows('itinerary_items', from.trip_id);
+  const oldTo = old && stops.find((i) => i.id === old.to_item);
   const [mode, setMode] = useState<Mode | null>(leg?.mode ?? null);
   const [minutes, setMinutes] = useState(leg ? String(leg.minutes) : '');
   const [auto, setAuto] = useState(leg?.auto ?? true);
@@ -29,6 +35,11 @@ export default function TransportForm({ from, to, leg, onClose }: Props) {
   const [note, setNote] = useState('');
   const [tip, setTip] = useState(leg?.tip ?? '');
   const [photos, setPhotos] = useState<string[]>(leg?.photos ?? []);
+  const seen = useRef(new Set(photos)); // 這次表單出現過的照片，關掉時清掉沒用到的
+  const changePhotos = (next: string[]) => {
+    next.forEach((url) => seen.current.add(url));
+    setPhotos(next);
+  };
   const [uploading, setUploading] = useState(false);
   const asked = useRef(0); // 連續換交通工具時，只用最後一次的結果
   const { data: flights = [] } = useRows('flights', from.trip_id);
@@ -70,24 +81,36 @@ export default function TransportForm({ from, to, leg, onClose }: Props) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const extra = { id: leg?.id, trip_id: from.trip_id, from_item: from.id, to_item: to.id, tip: tip.trim(), photos };
-    save.mutate(
-      plane
-        ? { ...extra, mode: 'plane', flight_id: flight!.id, minutes: fixed!.arrive - fixed!.depart, auto: true }
-        : { ...extra, mode: mode!, flight_id: null, minutes: Number(minutes), auto },
-      { onSuccess: onClose },
-    );
+    const extra = { trip_id: from.trip_id, from_item: from.id, to_item: to.id, tip: tip.trim(), photos };
+    const draft = plane
+      ? { ...extra, mode: 'plane' as const, flight_id: flight!.id, minutes: fixed!.arrive - fixed!.depart, auto: true }
+      : { ...extra, mode: mode!, flight_id: null, minutes: Number(minutes), auto };
+    const done = {
+      onSuccess: () => {
+        dropPhotos([...seen.current, ...(old?.photos ?? [])].filter((url) => !photos.includes(url)));
+        onClose();
+      },
+    };
+    if (leg) save.mutate({ id: leg.id, ...draft }, done);
+    else add.mutate(draft, done);
+  };
+
+  const saving = save.isPending || add.isPending;
+  const cancel = () => {
+    if (!saving) dropPhotos([...seen.current].filter((url) => !leg?.photos.includes(url)));
+    onClose();
   };
 
   const arrive = plane ? (fixed?.arrive ?? null) : minutes === '' ? null : depart + Number(minutes);
   const nextDay = plane && flight != null && landsNextDay(flight);
   const canSave = plane ? Boolean(fixed) && !nextDay : Boolean(mode);
   return (
-    <Modal title="交通" onClose={onClose}>
+    <Modal title="交通" onClose={cancel}>
       <form onSubmit={submit}>
         <p className="leg-route">
           {titleOf(from)} → {titleOf(to)}
         </p>
+        {oldTo && <p className="hint field">行程順序改過，原本到「{titleOf(oldTo)}」的交通會換成這一段。</p>}
         <div className="chips" role="group" aria-label="交通工具">
           {(Object.keys(MODES) as Mode[]).map((m) => (
             <button type="button" key={m} aria-pressed={m === mode} onClick={() => pick(m)}>
@@ -176,16 +199,22 @@ export default function TransportForm({ from, to, leg, onClose }: Props) {
             <Field label="Tip（小提醒）">
               <textarea rows={2} placeholder="例如：搭 3 號出口那台、先買好 IC 卡" value={tip} onChange={(e) => setTip(e.target.value)} />
             </Field>
-            <PhotoAlbumField tripId={from.trip_id} label="照片（時刻表、路線圖、車票…，可以多張）" photos={photos} onChange={setPhotos} onBusy={setUploading} />
+            <PhotoAlbumField tripId={from.trip_id} label="照片（時刻表、路線圖、車票…，可以多張）" photos={photos} onChange={changePhotos} onBusy={setUploading} />
           </>
         )}
         {leg && (
           <div className="row end field">
-            <DeleteButton what="這段交通" onConfirm={() => remove.mutateAsync(leg.id)} />
+            <DeleteButton
+              what="這段交通"
+              onConfirm={async () => {
+                await remove.mutateAsync(leg.id);
+                cancel();
+              }}
+            />
           </div>
         )}
         <Credits />
-        <button className="btn primary" disabled={!canSave || uploading || save.isPending}>
+        <button className="btn primary" disabled={!canSave || uploading || saving}>
           儲存
         </button>
       </form>
